@@ -1,0 +1,1038 @@
+import { Router } from 'express';
+import multer from 'multer';
+import ExcelJS from 'exceljs';
+import { v4 as uuid } from 'uuid';
+import { z } from 'zod';
+import { env } from '../config/env.js';
+import { getClaudeRuntimeStatus } from '../services/claudeService.js';
+import { stateStore } from '../store/stateStore.js';
+import {
+  AuthedRequest,
+  authenticateCredentials,
+  requireAuth,
+  requireRoles,
+} from '../services/authService.js';
+import {
+  buildExportFileBuffer,
+  buildMasterMultiSheetWorkbook,
+  ExportEntity,
+  ExportFilterParams,
+  getExportPreviewData,
+} from '../services/exportService.js';
+import {
+  getPipelineRunningState,
+  runAutomationPipeline,
+  startAutomationPipelineAsync,
+} from '../services/pipelineService.js';
+import {
+  buildUpdatedMasterSheetWorkbook,
+  buildUpgradedVipTemplateWorkbook,
+  parseTableRowsToMasterRows,
+  readMasterSheet,
+  syncMasterSheetWithShopifyLiveStatus,
+  testBrandSheetConnection,
+  updateMasterSheetControlColumns,
+} from '../services/sheetsService.js';
+import {
+  generateMasterSheetFromDrive,
+  parseListingWorkbookBuffer,
+} from '../services/driveSheetGeneratorService.js';
+import { testShopifyStoreConnection } from '../services/shopifyService.js';
+import { AutomationStatus, BrandSheetConfig, MasterSheetRow } from '../types/index.js';
+
+const router = Router();
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024 } });
+
+function getDynamicIntegrations() {
+  const conn = stateStore.getStoreConnection();
+  const brands = stateStore.getBrands();
+  const connectedBrands = brands.filter((b) => b.enabled && Boolean(b.spreadsheetId?.trim())).length;
+  const hasGoogleCreds = Boolean(
+    conn.googleServiceAccountJson?.trim() ||
+      env.googleServiceAccountJson ||
+      env.googleServiceAccountKeyPath
+  );
+
+  return {
+    mode: conn.mode,
+    claude: getClaudeRuntimeStatus(),
+    shopify: {
+      configured: Boolean(conn.shopifyStoreDomain?.trim() && conn.shopifyAdminAccessToken?.trim()),
+      storeDomain: conn.shopifyStoreDomain || env.shopifyStoreDomain,
+      apiVersion: conn.shopifyApiVersion || env.shopifyApiVersion,
+      inventoryWriteBlocked: true,
+    },
+    googleSheetsAndDrive: {
+      configured: hasGoogleCreds && connectedBrands > 0,
+      connectedBrands,
+      totalBrands: brands.length,
+      sheetName: `${brands.length} Brand Master Sheets`,
+    },
+    microsoftOneDrive: {
+      configured: Boolean(env.msGraphTenantId && env.msGraphClientId && env.msGraphClientSecret),
+      publicLinksSupported: true,
+    },
+    slack: {
+      configured: Boolean((conn.slackWebhookUrl || env.slackWebhookUrl).trim()),
+      channel: conn.slackChannelName || env.slackChannelName,
+    },
+  };
+}
+
+// ----------------------------------------------------------------------------
+// Auth Endpoints
+// ----------------------------------------------------------------------------
+router.post('/auth/login', (req, res) => {
+  const schema = z.object({
+    email: z.string().email(),
+    password: z.string().min(1),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Valid email and password are required.' });
+    return;
+  }
+  const result = authenticateCredentials(parsed.data.email, parsed.data.password);
+  if (!result) {
+    res.status(401).json({ error: 'Invalid credentials.' });
+    return;
+  }
+  res.json(result);
+});
+
+router.get('/auth/me', requireAuth, (req: AuthedRequest, res) => {
+  res.json({ user: req.user });
+});
+
+// ----------------------------------------------------------------------------
+// System Status, Store Connection & Live Testers
+// ----------------------------------------------------------------------------
+router.get('/system/status', requireAuth, async (_req, res) => {
+  const sheet = await readMasterSheet();
+  const runs = stateStore.getPipelineRuns();
+  const reports = stateStore.getQAReports();
+  const brands = stateStore.getBrands();
+
+  const statusCounts = {
+    dontUpload: sheet.filter((r) => r.automationStatus === 'Dont Upload').length,
+    upload: sheet.filter((r) => r.automationStatus === 'Upload').length,
+    priceUpdate: sheet.filter((r) => r.automationStatus === 'Price Update').length,
+    uploaded: sheet.filter((r) => r.automationStatus === 'Uploaded').length,
+    goLive: sheet.filter((r) => r.automationStatus === 'GO live').length,
+    notToTake: sheet.filter((r) => r.automationStatus === 'Not to take').length,
+  };
+
+  const brandBreakdown = brands.map((b) => {
+    const bRows = sheet.filter((r) => r.brandId === b.id);
+    return {
+      ...b,
+      totalRows: bRows.length,
+      pendingUpload: bRows.filter(
+        (r) => r.automationStatus === 'Upload' || r.automationStatus === 'Price Update'
+      ).length,
+      goLive: bRows.filter((r) => r.automationStatus === 'GO live').length,
+      blocked: bRows.filter((r) => r.automationStatus === 'Not to take').length,
+    };
+  });
+
+  res.json({
+    integrations: getDynamicIntegrations(),
+    brands: brandBreakdown,
+    pipelineRunning: getPipelineRunningState(),
+    autoPollEnabled: stateStore.isAutoPollEnabled(),
+    autoPollCron: env.autoPollCron,
+    imageConfig: stateStore.getImageConfig(),
+    qaConfig: stateStore.getQAConfig(),
+    stats: {
+      totalSheetRows: sheet.length,
+      statusCounts,
+      totalRuns: runs.length,
+      latestRun: runs[0] || null,
+      totalQAReports: reports.length,
+      activeExceptions: sheet.filter((r) => r.automationStatus === 'Not to take').length,
+    },
+  });
+});
+
+router.get('/system/connection', requireAuth, requireRoles('admin', 'developer'), (_req, res) => {
+  const c = stateStore.getStoreConnection();
+  res.json({
+    mode: c.mode,
+    shopifyStoreDomain: c.shopifyStoreDomain,
+    shopifyAdminAccessTokenSet: Boolean(c.shopifyAdminAccessToken),
+    shopifyAdminAccessTokenPreview: c.shopifyAdminAccessToken
+      ? `${c.shopifyAdminAccessToken.slice(0, 10)}••••••`
+      : '',
+    shopifyApiVersion: c.shopifyApiVersion,
+    shopifyStorefrontUrl: c.shopifyStorefrontUrl,
+    shopifyOnlineStorePublicationId: c.shopifyOnlineStorePublicationId || '',
+    claudeMode: c.claudeMode || env.claudeMode,
+    claudeCliPath: c.claudeCliPath || env.claudeCliPath,
+    claudeStatus: getClaudeRuntimeStatus(),
+    anthropicApiKeySet: Boolean(c.anthropicApiKey),
+    slackWebhookUrlSet: Boolean(c.slackWebhookUrl),
+    slackChannelName: c.slackChannelName,
+    googleServiceAccountSet: Boolean(c.googleServiceAccountJson || env.googleServiceAccountKeyPath),
+    msGraphTenantId: c.msGraphTenantId || '',
+    msGraphClientId: c.msGraphClientId || '',
+    msGraphClientSecretSet: Boolean(c.msGraphClientSecret),
+  });
+});
+
+router.patch('/system/connection', requireAuth, requireRoles('admin', 'developer'), (req, res) => {
+  const b = req.body || {};
+  const patch: Record<string, unknown> = {};
+
+  if (b.mode === 'live' || b.mode === 'simulation') patch.mode = b.mode;
+  if (typeof b.shopifyStoreDomain === 'string') {
+    patch.shopifyStoreDomain = b.shopifyStoreDomain
+      .trim()
+      .replace(/^https?:\/\//i, '')
+      .replace(/\/+$/, '');
+  }
+  if (b.clearShopifyToken === true) {
+    patch.shopifyAdminAccessToken = '';
+  } else if (typeof b.shopifyAdminAccessToken === 'string' && b.shopifyAdminAccessToken.trim()) {
+    patch.shopifyAdminAccessToken = b.shopifyAdminAccessToken.trim();
+  }
+  if (typeof b.shopifyApiVersion === 'string' && b.shopifyApiVersion.trim()) {
+    patch.shopifyApiVersion = b.shopifyApiVersion.trim();
+  }
+  if (typeof b.shopifyStorefrontUrl === 'string') {
+    patch.shopifyStorefrontUrl = b.shopifyStorefrontUrl.trim();
+  }
+  if (typeof b.shopifyOnlineStorePublicationId === 'string') {
+    patch.shopifyOnlineStorePublicationId = b.shopifyOnlineStorePublicationId.trim();
+  }
+  if (b.claudeMode === 'auto' || b.claudeMode === 'cli' || b.claudeMode === 'api') {
+    patch.claudeMode = b.claudeMode;
+  }
+  if (typeof b.claudeCliPath === 'string' && b.claudeCliPath.trim()) {
+    patch.claudeCliPath = b.claudeCliPath.trim();
+  }
+  if (typeof b.anthropicApiKey === 'string' && b.anthropicApiKey.trim()) {
+    patch.anthropicApiKey = b.anthropicApiKey.trim();
+  }
+  if (typeof b.slackWebhookUrl === 'string' && b.slackWebhookUrl.trim()) {
+    patch.slackWebhookUrl = b.slackWebhookUrl.trim();
+  }
+  if (typeof b.slackChannelName === 'string' && b.slackChannelName.trim()) {
+    patch.slackChannelName = b.slackChannelName.trim();
+  }
+  if (typeof b.msGraphTenantId === 'string') patch.msGraphTenantId = b.msGraphTenantId.trim();
+  if (typeof b.msGraphClientId === 'string') patch.msGraphClientId = b.msGraphClientId.trim();
+  if (typeof b.msGraphClientSecret === 'string' && b.msGraphClientSecret.trim()) {
+    patch.msGraphClientSecret = b.msGraphClientSecret.trim();
+  }
+  if (typeof b.googleServiceAccountJson === 'string' && b.googleServiceAccountJson.trim()) {
+    try {
+      JSON.parse(b.googleServiceAccountJson);
+    } catch {
+      res.status(400).json({ error: 'Google Service Account JSON is not valid JSON.' });
+      return;
+    }
+    patch.googleServiceAccountJson = b.googleServiceAccountJson.trim();
+  }
+
+  stateStore.updateStoreConnection(patch);
+  res.json({ ok: true, integrations: getDynamicIntegrations() });
+});
+
+router.post('/system/test-shopify', requireAuth, requireRoles('admin', 'developer'), async (req, res) => {
+  const { domain, token, apiVersion } = req.body || {};
+  const result = await testShopifyStoreConnection(
+    domain && token ? { domain, token, apiVersion } : undefined
+  );
+  res.json(result);
+});
+
+router.patch('/system/config', requireAuth, requireRoles('admin', 'developer'), (req, res) => {
+  const { imageConfig, qaConfig, autoPollEnabled } = req.body || {};
+  if (imageConfig && typeof imageConfig === 'object') {
+    stateStore.updateImageConfig(imageConfig);
+  }
+  if (qaConfig && typeof qaConfig === 'object') {
+    stateStore.updateQAConfig(qaConfig);
+  }
+  if (typeof autoPollEnabled === 'boolean') {
+    stateStore.setAutoPollEnabled(autoPollEnabled);
+  }
+  res.json({
+    imageConfig: stateStore.getImageConfig(),
+    qaConfig: stateStore.getQAConfig(),
+    autoPollEnabled: stateStore.isAutoPollEnabled(),
+  });
+});
+
+router.post('/system/reset-demo', requireAuth, requireRoles('admin', 'developer'), (_req, res) => {
+  const state = stateStore.resetDemoState();
+  res.json({
+    ok: true,
+    masterSheetCount: state.masterSheet.length,
+    shopifyProductsCount: state.shopifyProducts.length,
+  });
+});
+
+// ----------------------------------------------------------------------------
+// 5 Brands / Multi-Master-Sheet Configuration
+// ----------------------------------------------------------------------------
+router.get('/brands', requireAuth, (_req, res) => {
+  const sheet = stateStore.getMasterSheet();
+  const brands = stateStore.getBrands().map((b) => {
+    const rows = sheet.filter((r) => r.brandId === b.id);
+    return {
+      ...b,
+      totalRows: rows.length,
+      pendingUpload: rows.filter((r) => r.automationStatus === 'Upload').length,
+      goLive: rows.filter((r) => r.automationStatus === 'GO live').length,
+      blocked: rows.filter((r) => r.automationStatus === 'Not to take').length,
+    };
+  });
+  res.json({ brands });
+});
+
+router.put('/brands/:brandId', requireAuth, requireRoles('admin', 'ops', 'developer'), (req, res) => {
+  const brandId = String(req.params.brandId);
+  const existing = stateStore.getBrandById(brandId);
+  if (!existing) {
+    res.status(404).json({ error: 'Brand not found.' });
+    return;
+  }
+  const body = req.body as Partial<BrandSheetConfig>;
+  const updated = stateStore.upsertBrand({
+    ...existing,
+    name: body.name !== undefined ? String(body.name).trim() : existing.name,
+    code: body.code !== undefined ? String(body.code).trim().toUpperCase() : existing.code,
+    provider:
+      body.provider === 'microsoft-excel' || body.provider === 'google-sheets'
+        ? body.provider
+        : existing.provider || 'microsoft-excel',
+    spreadsheetId:
+      body.spreadsheetId !== undefined ? String(body.spreadsheetId).trim() : existing.spreadsheetId,
+    sheetTabName:
+      body.sheetTabName !== undefined ? String(body.sheetTabName).trim() : existing.sheetTabName,
+    defaultVendor:
+      body.defaultVendor !== undefined ? String(body.defaultVendor).trim() : existing.defaultVendor,
+    enabled: typeof body.enabled === 'boolean' ? body.enabled : existing.enabled,
+    color: body.color || existing.color,
+  });
+  res.json({ brand: updated, brands: stateStore.getBrands() });
+});
+
+router.post('/brands', requireAuth, requireRoles('admin', 'developer'), (req, res) => {
+  const body = req.body as Partial<BrandSheetConfig>;
+  if (!body.name) {
+    res.status(400).json({ error: 'Brand name is required.' });
+    return;
+  }
+  const brand: BrandSheetConfig = {
+    id: `brand-${Date.now()}`,
+    name: String(body.name).trim(),
+    code: String(body.code || body.name.slice(0, 3)).trim().toUpperCase(),
+    provider: body.provider === 'google-sheets' ? 'google-sheets' : 'microsoft-excel',
+    spreadsheetId: String(body.spreadsheetId || '').trim(),
+    sheetTabName: String(body.sheetTabName || body.name).trim(),
+    defaultVendor: String(body.defaultVendor || body.name).trim(),
+    enabled: body.enabled !== false,
+    color: body.color || '#6366f1',
+  };
+  stateStore.upsertBrand(brand);
+  res.json({ brand, brands: stateStore.getBrands() });
+});
+
+router.delete('/brands/:brandId', requireAuth, requireRoles('admin', 'developer'), (req, res) => {
+  const brandId = String(req.params.brandId);
+  if (stateStore.getBrands().length <= 1) {
+    res.status(400).json({ error: 'At least one Brand Master Sheet is required.' });
+    return;
+  }
+  stateStore.deleteBrand(brandId);
+  res.json({ ok: true, brands: stateStore.getBrands() });
+});
+
+router.post('/brands/:brandId/test', requireAuth, requireRoles('admin', 'developer'), async (req, res) => {
+  const brandId = String(req.params.brandId);
+  const brand = stateStore.getBrandById(brandId);
+  if (!brand) {
+    res.status(404).json({ error: 'Brand not found.' });
+    return;
+  }
+  const provider =
+    req.body?.provider === 'google-sheets' || req.body?.provider === 'microsoft-excel'
+      ? req.body.provider
+      : brand.provider || 'microsoft-excel';
+  const spreadsheetId = String(req.body?.spreadsheetId || brand.spreadsheetId || '').trim();
+  const sheetTabName = String(req.body?.sheetTabName || brand.sheetTabName || '').trim();
+  if (!spreadsheetId || !sheetTabName) {
+    res.json({ ok: false, error: 'Sheet Link / Spreadsheet ID and Tab Name are required to test.' });
+    return;
+  }
+  const result = await testBrandSheetConnection({ provider, spreadsheetId, sheetTabName });
+  res.json(result);
+});
+
+// ----------------------------------------------------------------------------
+// Unified Master Sheet Operations (Multi-Brand)
+// ----------------------------------------------------------------------------
+router.get('/sheet', requireAuth, async (req, res) => {
+  try {
+    const brandId = typeof req.query.brandId === 'string' ? req.query.brandId : undefined;
+    const rows = await readMasterSheet(brandId);
+    res.json({ rows, brands: stateStore.getBrands() });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to read Master Sheet' });
+  }
+});
+
+router.post('/sheet/row', requireAuth, requireRoles('admin', 'ops', 'developer'), (req: AuthedRequest, res) => {
+  const body = req.body as Partial<MasterSheetRow>;
+  if (!body.sku || !body.title) {
+    res.status(400).json({ error: 'SKU and Title are required.' });
+    return;
+  }
+
+  const brand =
+    (body.brandId ? stateStore.getBrandById(body.brandId) : undefined) ||
+    stateStore.getBrands()[0];
+
+  const imageSources = Array.isArray(body.imageSources)
+    ? body.imageSources.map((s) => String(s).trim()).filter(Boolean)
+    : typeof body.imageSources === 'string'
+    ? String(body.imageSources)
+        .split(/[\n,|;]+/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
+
+  const tags = Array.isArray(body.tags)
+    ? body.tags.map((t) => String(t).trim()).filter(Boolean)
+    : typeof body.tags === 'string'
+    ? String(body.tags)
+        .split(/[,;|]+/)
+        .map((t) => t.trim())
+        .filter(Boolean)
+    : [];
+
+  const saved = stateStore.upsertMasterRow({
+    brandId: brand.id,
+    brandName: brand.name,
+    rowNumber: Number(body.rowNumber) || 0,
+    sku: String(body.sku).trim(),
+    title: String(body.title).trim(),
+    description: String(body.description || '').trim(),
+    vendor: String(body.vendor || brand.defaultVendor).trim(),
+    productType: String(body.productType || '').trim(),
+    tags,
+    price: Number(body.price) || 0,
+    compareAtPrice:
+      body.compareAtPrice !== undefined &&
+      body.compareAtPrice !== null &&
+      String(body.compareAtPrice) !== ''
+        ? Number(body.compareAtPrice)
+        : null,
+    handle: body.handle ? String(body.handle).trim() : undefined,
+    option1Name: body.option1Name ? String(body.option1Name).trim() : undefined,
+    option1Value: body.option1Value ? String(body.option1Value).trim() : undefined,
+    option2Name: body.option2Name ? String(body.option2Name).trim() : undefined,
+    option2Value: body.option2Value ? String(body.option2Value).trim() : undefined,
+    barcode: body.barcode ? String(body.barcode).trim() : undefined,
+    imageSources,
+    automationStatus: (body.automationStatus as AutomationStatus) || 'Dont Upload',
+    reason: String(body.reason || ''),
+    productUrl: String(body.productUrl || ''),
+    productStatus: body.productStatus || '',
+    shopifyProductId: body.shopifyProductId,
+  });
+
+  let autoStartedRun = null;
+  if (saved.automationStatus === 'Upload' || saved.automationStatus === 'Price Update') {
+    try {
+      autoStartedRun = startAutomationPipelineAsync({
+        triggeredBy: `Auto-Triggered on Save (${req.user?.name || 'User'})`,
+        brandId: saved.brandId,
+        onlySkus: [saved.sku],
+      });
+    } catch {
+      // If another run is already executing, keep saved row queued
+    }
+  }
+
+  res.json({ row: saved, autoStartedRun });
+});
+
+router.patch(
+  '/sheet/row/:brandId/:rowNumber/status',
+  requireAuth,
+  requireRoles('admin', 'ops', 'developer'),
+  async (req: AuthedRequest, res) => {
+    const brandId = String(req.params.brandId);
+    const rowNumber = Number(req.params.rowNumber);
+    const { automationStatus, reason } = req.body as {
+      automationStatus?: AutomationStatus;
+      reason?: string;
+    };
+
+    if (!automationStatus) {
+      res.status(400).json({ error: 'automationStatus is required.' });
+      return;
+    }
+
+    await updateMasterSheetControlColumns(brandId, rowNumber, {
+      automationStatus,
+      reason: automationStatus === 'Upload' || automationStatus === 'Price Update' ? '' : reason,
+    });
+
+    const rows = stateStore.getMasterSheet();
+    const updatedRow = rows.find((r) => r.brandId === brandId && r.rowNumber === rowNumber);
+
+    let autoStartedRun = null;
+    if (
+      updatedRow &&
+      (automationStatus === 'Upload' || automationStatus === 'Price Update')
+    ) {
+      try {
+        autoStartedRun = startAutomationPipelineAsync({
+          triggeredBy: `Auto-Triggered on Status -> ${automationStatus} (${req.user?.name || 'User'})`,
+          brandId,
+          onlySkus: [updatedRow.sku],
+        });
+      } catch {
+        // Another run is already active
+      }
+    }
+
+    res.json({
+      row: updatedRow,
+      rows,
+      autoStartedRun,
+    });
+  }
+);
+
+router.get('/sheet/template/download', requireAuth, async (_req, res) => {
+  try {
+    const buf = await buildUpgradedVipTemplateWorkbook();
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    );
+    res.setHeader(
+      'Content-Disposition',
+      'attachment; filename="VIP-Brands-Master-Sheet-Automation-Template.xlsx"'
+    );
+    res.send(buf);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Template export failed' });
+  }
+});
+
+// Download Updated Master Sheet (.xlsx) with GO live / Not to take / Product URL / Product Status / Shopify ID
+// so user can safely change new rows to "Upload" or "Price Update" and re-import with ZERO conflicts!
+router.get('/sheet/export-updated', requireAuth, async (req, res) => {
+  try {
+    const brandId = typeof req.query.brandId === 'string' ? req.query.brandId : undefined;
+    const { buffer, filename } = await buildUpdatedMasterSheetWorkbook(brandId);
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    );
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(buffer);
+  } catch (err) {
+    res.status(500).json({
+      error: err instanceof Error ? err.message : 'Updated sheet export failed',
+    });
+  }
+});
+
+// Generate a ready-to-upload Master Sheet (.xlsx) directly from a Google Drive SKU folder link + optional client listing file
+router.post(
+  '/sheet/generate-from-drive',
+  requireAuth,
+  requireRoles('admin', 'ops', 'developer'),
+  upload.single('file'),
+  async (req: AuthedRequest, res) => {
+    const driveFolderUrl = String(req.body?.driveFolderUrl || '').trim();
+    if (!driveFolderUrl) {
+      res.status(400).json({ error: 'driveFolderUrl is required.' });
+      return;
+    }
+    const brandId = String(req.body?.brandId || stateStore.getBrands()[0].id);
+    const brand = stateStore.getBrandById(brandId) || stateStore.getBrands()[0];
+
+    try {
+      const listingRows = req.file
+        ? await parseListingWorkbookBuffer(req.file.buffer, brand)
+        : stateStore.getMasterSheet(brand.id);
+
+      const generated = await generateMasterSheetFromDrive({
+        driveFolderUrl,
+        brand,
+        listingRows,
+      });
+
+      res.setHeader(
+        'Content-Type',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      );
+      res.setHeader('Content-Disposition', `attachment; filename="${generated.filename}"`);
+      res.setHeader('X-Drive-Total-Skus', String(generated.totalDriveSkus));
+      res.setHeader('X-Drive-Matched-Skus', String(generated.matchedCount));
+      res.send(generated.buffer);
+    } catch (err) {
+      res.status(400).json({
+        error: err instanceof Error ? err.message : 'Failed to generate sheet from Drive folder.',
+      });
+    }
+  }
+);
+
+// Reconcile Master Sheet statuses & live URLs directly from the connected Shopify store
+router.post(
+  '/sheet/sync-shopify',
+  requireAuth,
+  requireRoles('admin', 'ops', 'developer'),
+  async (req, res) => {
+    try {
+      const brandId = typeof req.body?.brandId === 'string' ? req.body.brandId : undefined;
+      const result = await syncMasterSheetWithShopifyLiveStatus(brandId);
+      res.json({
+        ...result,
+        rows: stateStore.getMasterSheet(),
+      });
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'Shopify status sync failed',
+      });
+    }
+  }
+);
+
+function decodeCsvBuffer(buf: Buffer): string {
+  const utf8 = buf.toString('utf-8');
+  if (utf8.includes('\uFFFD')) {
+    return new TextDecoder('windows-1252').decode(buf);
+  }
+  return utf8;
+}
+
+function parseCsvToTable(csvText: string): string[][] {
+  const text = csvText.replace(/^\uFEFF/, '');
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') {
+          field += '"';
+          i += 1;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      row.push(field.trim());
+      field = '';
+    } else if (ch === '\r' || ch === '\n') {
+      if (ch === '\r' && text[i + 1] === '\n') i += 1;
+      row.push(field.trim());
+      if (row.some((c) => c !== '')) {
+        rows.push(row);
+      }
+      row = [];
+      field = '';
+    } else {
+      field += ch;
+    }
+  }
+  if (field.length > 0 || row.length > 0) {
+    row.push(field.trim());
+    if (row.some((c) => c !== '')) {
+      rows.push(row);
+    }
+  }
+  return rows;
+}
+
+router.post(
+  '/sheet/import',
+  requireAuth,
+  requireRoles('admin', 'ops', 'developer'),
+  upload.single('file'),
+  async (req: AuthedRequest, res) => {
+    if (!req.file) {
+      res.status(400).json({ error: 'Upload a CSV or XLSX file.' });
+      return;
+    }
+
+    const brandId = String(req.body?.brandId || stateStore.getBrands()[0].id);
+    const brand = stateStore.getBrandById(brandId) || stateStore.getBrands()[0];
+
+    try {
+      const workbook = new ExcelJS.Workbook();
+      const lowerName = req.file.originalname.toLowerCase();
+      let rawHeaders: string[] = [];
+      let dataRows: string[][] = [];
+
+      if (lowerName.endsWith('.csv')) {
+        const table = parseCsvToTable(decodeCsvBuffer(req.file.buffer));
+        if (table.length < 2) {
+          res.status(400).json({ error: 'Uploaded CSV is empty.' });
+          return;
+        }
+        rawHeaders = table[0];
+        dataRows = table.slice(1);
+      } else {
+        await workbook.xlsx.load(req.file.buffer as unknown as ArrayBuffer);
+        const ws = workbook.worksheets[0];
+        if (!ws || ws.rowCount < 2) {
+          res.status(400).json({ error: 'Uploaded spreadsheet is empty.' });
+          return;
+        }
+        const extractCellString = (cell: ExcelJS.Cell): string => {
+          const val = cell.value;
+          if (val === null || val === undefined) return '';
+          if (typeof val === 'object') {
+            if ('result' in val && val.result !== undefined && val.result !== null) {
+              return String(val.result).trim();
+            }
+            if ('hyperlink' in val && 'text' in val) {
+              return String(val.text || val.hyperlink || '').trim();
+            }
+            if ('richText' in val && Array.isArray(val.richText)) {
+              return val.richText.map((r) => r.text || '').join('').trim();
+            }
+          }
+          return String(cell.text || val).trim();
+        };
+
+        let headerRowNum = 1;
+        for (let r = 1; r <= Math.min(10, ws.rowCount); r++) {
+          const candidate: string[] = [];
+          ws.getRow(r).eachCell({ includeEmpty: true }, (cell, colNumber) => {
+            candidate[colNumber - 1] = extractCellString(cell);
+          });
+          const lower = candidate.map((h) => h.toLowerCase());
+          if (
+            lower.some(
+              (h) => h === 'sku' || h === 'seller sku' || h === 'material' || h === 'product title'
+            )
+          ) {
+            headerRowNum = r;
+            rawHeaders = candidate;
+            break;
+          }
+        }
+        if (rawHeaders.length === 0) {
+          ws.getRow(1).eachCell({ includeEmpty: true }, (cell, colNumber) => {
+            rawHeaders[colNumber - 1] = extractCellString(cell);
+          });
+        }
+        ws.eachRow((row, rowNumber) => {
+          if (rowNumber <= headerRowNum) return;
+          const arr: string[] = [];
+          for (let col = 1; col <= rawHeaders.length; col++) {
+            const cell = row.getCell(col);
+            arr.push(extractCellString(cell));
+          }
+          if (arr.some(Boolean)) {
+            dataRows.push(arr);
+          }
+        });
+      }
+
+      const { rows: parsedRows, forbiddenColumns } = parseTableRowsToMasterRows({
+        brand,
+        rawHeaders,
+        dataRows,
+      });
+
+      stateStore.upsertMasterRowsBulk(
+        parsedRows.map((item) => ({
+          ...item,
+          rowNumber: 0,
+        }))
+      );
+
+      // In live mode, reconcile with Shopify so already-live SKUs keep real GO live status & live URLs (zero conflict)
+      if (stateStore.getStoreConnection().mode === 'live') {
+        try {
+          await syncMasterSheetWithShopifyLiveStatus(brand.id);
+        } catch {
+          // Non-fatal if Shopify is temporarily unreachable
+        }
+      }
+
+      const brandRowsAfterSync = stateStore.getMasterSheet(brand.id);
+      const uploadQueuedCount = brandRowsAfterSync.filter(
+        (r) => r.automationStatus === 'Upload'
+      ).length;
+      const priceUpdateQueuedCount = brandRowsAfterSync.filter(
+        (r) => r.automationStatus === 'Price Update'
+      ).length;
+      const goLiveCount = brandRowsAfterSync.filter(
+        (r) => r.automationStatus === 'GO live'
+      ).length;
+
+      // TRUE AUTOMATION: If imported sheet contains ANY "Upload" or "Price Update" rows,
+      // immediately launch the full pipeline (Images -> Shopify Draft & Preview URL -> AI QA -> GO live)!
+      let autoStartedRun = null;
+      if (uploadQueuedCount > 0 || priceUpdateQueuedCount > 0) {
+        try {
+          autoStartedRun = startAutomationPipelineAsync({
+            triggeredBy: `Auto-Triggered on Sheet Import (${req.user?.name || 'User'})`,
+            brandId: brand.id,
+          });
+        } catch {
+          // If a run is already executing, return current active run if any
+          autoStartedRun =
+            stateStore.getPipelineRuns().find((r) => r.status === 'running') || null;
+        }
+      }
+
+      res.json({
+        brandName: brand.name,
+        importedCount: parsedRows.length,
+        uploadQueuedCount,
+        priceUpdateQueuedCount,
+        goLiveCount,
+        forbiddenInventoryColumnsDetected: forbiddenColumns,
+        rows: stateStore.getMasterSheet(),
+        autoStartedRun,
+      });
+    } catch (err) {
+      res.status(400).json({
+        error: `Failed to parse spreadsheet: ${err instanceof Error ? err.message : 'Invalid file'}`,
+      });
+    }
+  }
+);
+
+// ----------------------------------------------------------------------------
+// AI Automation Pipeline Execution & Monitoring (All 5 Brands or Single Brand)
+// ----------------------------------------------------------------------------
+router.post(
+  '/pipeline/run',
+  requireAuth,
+  requireRoles('admin', 'ops', 'developer'),
+  async (req: AuthedRequest, res) => {
+    try {
+      const onlySkus = Array.isArray(req.body?.skus) ? req.body.skus.map(String) : undefined;
+      const brandId = typeof req.body?.brandId === 'string' ? req.body.brandId : undefined;
+      const runAsync = Boolean(req.body?.async);
+      const skipImageProcessing = Boolean(req.body?.skipImageProcessing);
+      const triggerMeta = {
+        triggeredBy: `${req.user?.name || 'User'} (${req.user?.role || 'ops'})`,
+        onlySkus,
+        brandId,
+        skipImageProcessing,
+      };
+      if (runAsync) {
+        const run = startAutomationPipelineAsync(triggerMeta);
+        res.status(202).json({ run });
+        return;
+      }
+      const run = await runAutomationPipeline(triggerMeta);
+      res.json({ run });
+    } catch (err) {
+      res.status(409).json({
+        error: err instanceof Error ? err.message : 'Pipeline execution failed',
+      });
+    }
+  }
+);
+
+router.get('/pipeline/runs', requireAuth, (_req, res) => {
+  res.json({ runs: stateStore.getPipelineRuns() });
+});
+
+router.get('/pipeline/runs/:runId', requireAuth, (req, res) => {
+  const runId = String(req.params.runId);
+  const run = stateStore.getPipelineRuns().find((r) => r.id === runId);
+  if (!run) {
+    res.status(404).json({ error: 'Pipeline run not found.' });
+    return;
+  }
+  res.json({ run });
+});
+
+router.get('/qa/reports', requireAuth, (_req, res) => {
+  res.json({ reports: stateStore.getQAReports() });
+});
+
+router.get('/qa/exceptions/download', requireAuth, async (_req, res) => {
+  const sheet = await readMasterSheet();
+  const blocked = sheet.filter((r) => r.automationStatus === 'Not to take');
+  const reports = stateStore.getQAReports();
+
+  const workbook = new ExcelJS.Workbook();
+  const ws = workbook.addWorksheet('Unpublished SKU Exceptions');
+  ws.columns = [
+    { header: 'Brand Master Sheet', key: 'brandName', width: 26 },
+    { header: 'Row #', key: 'rowNumber', width: 10 },
+    { header: 'SKU', key: 'sku', width: 22 },
+    { header: 'Title', key: 'title', width: 38 },
+    { header: 'Automation Status', key: 'automationStatus', width: 18 },
+    { header: 'Product Status', key: 'productStatus', width: 16 },
+    { header: 'Failure Reason Codes', key: 'reasonCodes', width: 34 },
+    { header: 'Why Not Go Live (Detailed Reason)', key: 'reason', width: 70 },
+    { header: 'Preview URL', key: 'productUrl', width: 45 },
+  ];
+  ws.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+  ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF991B1B' } };
+
+  for (const row of blocked) {
+    const latestReport = reports.find((rep) => rep.sku === row.sku);
+    ws.addRow({
+      brandName: row.brandName,
+      rowNumber: row.rowNumber,
+      sku: row.sku,
+      title: row.title,
+      automationStatus: row.automationStatus,
+      productStatus: row.productStatus || 'Draft',
+      reasonCodes: latestReport?.reasonCodes.join(', ') || '',
+      reason: row.reason || latestReport?.summaryReason || 'Rejected by Automated QA',
+      productUrl: row.productUrl,
+    });
+  }
+
+  const buf = Buffer.from(await workbook.xlsx.writeBuffer());
+  res.setHeader(
+    'Content-Type',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  );
+  res.setHeader(
+    'Content-Disposition',
+    `attachment; filename="shopify-unpublished-exceptions-${new Date().toISOString().slice(0, 10)}.xlsx"`
+  );
+  res.send(buf);
+});
+
+router.get('/slack/notifications', requireAuth, (_req, res) => {
+  res.json({ notifications: stateStore.getSlackNotifications() });
+});
+
+// ----------------------------------------------------------------------------
+// Matrixify-Pro Self-Hosted Export Portal Endpoints
+// ----------------------------------------------------------------------------
+function parseEntity(raw: string): ExportEntity | null {
+  if (
+    raw === 'products' ||
+    raw === 'variants' ||
+    raw === 'collections' ||
+    raw === 'images' ||
+    raw === 'metafields'
+  ) {
+    return raw;
+  }
+  return null;
+}
+
+router.get('/export/presets', requireAuth, (_req, res) => {
+  res.json({ presets: stateStore.getExportPresets() });
+});
+
+router.post('/export/presets', requireAuth, (req, res) => {
+  const { name, entity, columns } = req.body || {};
+  const parsedEntity = parseEntity(String(entity || ''));
+  if (!name || !parsedEntity || !Array.isArray(columns) || columns.length === 0) {
+    res.status(400).json({ error: 'Preset name, valid entity, and at least 1 column are required.' });
+    return;
+  }
+  const preset = stateStore.addExportPreset({
+    id: `preset-${uuid().slice(0, 8)}`,
+    name: String(name).trim(),
+    entity: parsedEntity,
+    columns: columns.map(String),
+    builtIn: false,
+  });
+  res.json({ preset, presets: stateStore.getExportPresets() });
+});
+
+router.delete('/export/presets/:id', requireAuth, (req, res) => {
+  stateStore.deleteExportPreset(String(req.params.id));
+  res.json({ presets: stateStore.getExportPresets() });
+});
+
+router.get('/export/history', requireAuth, (_req, res) => {
+  res.json({ history: stateStore.getExportHistory() });
+});
+
+router.post('/export/workbook/download', requireAuth, async (req: AuthedRequest, res) => {
+  try {
+    const filters = (req.body?.filters || {}) as ExportFilterParams;
+    const file = await buildMasterMultiSheetWorkbook({
+      filters,
+      exportedBy: req.user?.name || 'Portal User',
+    });
+    res.setHeader('Content-Type', file.mimeType);
+    res.setHeader('Content-Disposition', `attachment; filename="${file.filename}"`);
+    res.send(file.buffer);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Workbook export failed' });
+  }
+});
+
+router.get('/export/:entity/preview', requireAuth, async (req, res) => {
+  const entity = parseEntity(String(req.params.entity));
+  if (!entity) {
+    res.status(400).json({ error: 'Entity must be products, variants, collections, images, or metafields.' });
+    return;
+  }
+  try {
+    const filters: ExportFilterParams = {
+      search: typeof req.query.search === 'string' ? req.query.search : undefined,
+      vendor: typeof req.query.vendor === 'string' ? req.query.vendor : undefined,
+      status: typeof req.query.status === 'string' ? req.query.status : undefined,
+      publishStatus: typeof req.query.publishStatus === 'string' ? req.query.publishStatus : undefined,
+      stockFilter: typeof req.query.stockFilter === 'string' ? req.query.stockFilter : undefined,
+      mediaFilter: typeof req.query.mediaFilter === 'string' ? req.query.mediaFilter : undefined,
+    };
+    const data = await getExportPreviewData(entity, filters);
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Export preview failed' });
+  }
+});
+
+router.post('/export/:entity/download', requireAuth, async (req: AuthedRequest, res) => {
+  const entity = parseEntity(String(req.params.entity));
+  if (!entity) {
+    res.status(400).json({ error: 'Entity must be products, variants, collections, images, or metafields.' });
+    return;
+  }
+  try {
+    const rawFormat = String(req.body?.format || 'xlsx');
+    const format: 'csv' | 'xlsx' | 'json' =
+      rawFormat === 'csv' ? 'csv' : rawFormat === 'json' ? 'json' : 'xlsx';
+    const selectedColumns = Array.isArray(req.body?.columns)
+      ? req.body.columns.map(String)
+      : undefined;
+    const filters = (req.body?.filters || {}) as ExportFilterParams;
+    const search = typeof req.body?.search === 'string' ? req.body.search : undefined;
+
+    const file = await buildExportFileBuffer({
+      entity,
+      format,
+      selectedColumns,
+      filters,
+      search,
+      exportedBy: req.user?.name || 'Portal User',
+    });
+    res.setHeader('Content-Type', file.mimeType);
+    res.setHeader('Content-Disposition', `attachment; filename="${file.filename}"`);
+    res.send(file.buffer);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Export generation failed' });
+  }
+});
+
+export default router;

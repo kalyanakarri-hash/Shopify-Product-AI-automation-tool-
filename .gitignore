@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.env
+data/runtime/
+data/processed-images/
+*.log
+.DS_Store
