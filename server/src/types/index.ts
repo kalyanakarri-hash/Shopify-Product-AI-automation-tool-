@@ -440,3 +440,44 @@ export interface ExportImageRow {
   resolutionDimensions: string;
   missingMediaFlag: string;
 }
+
+export interface StoredUser extends AuthUser {
+  passwordHash: string;
+  active: boolean;
+  createdAt: string;
+  lastLoginAt?: string;
+}
+
+export type AuditAction =
+  | 'SHEET_IMPORT'
+  | 'SHEET_ROW_UPSERT'
+  | 'SHEET_STATUS_CHANGE'
+  | 'SHEET_GENERATE_DRIVE'
+  | 'SHOPIFY_SYNC'
+  | 'PIPELINE_RUN'
+  | 'EXPORT_DOWNLOAD'
+  | 'AUTH_LOGIN'
+  | 'AUTH_LOGIN_FAILED'
+  | 'PASSWORD_CHANGED'
+  | 'USER_CREATED'
+  | 'USER_UPDATED'
+  | 'SETTINGS_UPDATED'
+  | 'BRAND_UPDATED';
+
+export interface AuditLogEntry {
+  id: string;
+  timestamp: string;
+  action: AuditAction;
+  status: 'success' | 'failed';
+  userId: string;
+  userName: string;
+  userEmail: string;
+  userRole: UserRole | 'anonymous';
+  ipAddress?: string;
+  brandId?: string;
+  brandName?: string;
+  filename?: string;
+  rowCount?: number;
+  summary: string;
+  details?: Record<string, unknown>;
+}

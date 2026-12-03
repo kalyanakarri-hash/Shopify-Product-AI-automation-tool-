@@ -2,16 +2,9 @@ import React, { useState } from 'react';
 import { ShieldCheck, Sparkles, Lock, ArrowRight } from 'lucide-react';
 import { apiFetch, AuthUser, setStoredToken } from '../lib/api';
 
-const PRESET_ACCOUNTS = [
-  { label: 'Admin', email: 'admin@storeops.local', pass: 'admin123', desc: 'Full Pipeline, QA, Config & Exports' },
-  { label: 'Project Manager (Ops)', email: 'ops@storeops.local', pass: 'ops123', desc: 'Master Sheet, Run Pipeline & Exports' },
-  { label: 'Shopify Dev', email: 'dev@storeops.local', pass: 'dev123', desc: 'Format Verification, Pipeline & Settings' },
-  { label: 'Export Viewer', email: 'viewer@storeops.local', pass: 'viewer123', desc: 'Read-Only Export Portal & Reports' },
-];
-
 export default function LoginView({ onLogin }: { onLogin: (user: AuthUser) => void }) {
-  const [email, setEmail] = useState('admin@storeops.local');
-  const [password, setPassword] = useState('admin123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -64,8 +57,8 @@ export default function LoginView({ onLogin }: { onLogin: (user: AuthUser) => vo
             <div className="flex items-start gap-2.5">
               <Lock className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
               <span>
-                <strong className="text-white">Role-Based Portal Access:</strong> Team members export
-                reports & inspect QA without needing Shopify Admin logins.
+                <strong className="text-white">Audited Role-Based Access:</strong> Every sheet
+                upload, pipeline run, and export is attributed to an authenticated team account.
               </span>
             </div>
           </div>
@@ -73,31 +66,15 @@ export default function LoginView({ onLogin }: { onLogin: (user: AuthUser) => vo
 
         {/* Right Login Form */}
         <div className="md:col-span-3 p-8 flex flex-col justify-center">
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-full w-fit mb-3">
+            <Lock className="w-3.5 h-3.5" />
+            Protected Admin & Operations Portal
+          </div>
           <h2 className="text-xl font-bold text-slate-900">Sign in to Operations Portal</h2>
           <p className="text-sm text-slate-500 mt-1">
-            Use your internal team role credentials or select a quick-fill account below.
+            Enter your assigned work email and password. Failed attempts are rate-limited and
+            logged.
           </p>
-
-          <div className="grid grid-cols-2 gap-2 mt-5">
-            {PRESET_ACCOUNTS.map((acc) => (
-              <button
-                key={acc.email}
-                type="button"
-                onClick={() => {
-                  setEmail(acc.email);
-                  setPassword(acc.pass);
-                }}
-                className={`text-left p-2.5 rounded-lg border text-xs transition ${
-                  email === acc.email
-                    ? 'border-indigo-600 bg-indigo-50/70 text-indigo-950'
-                    : 'border-slate-200 hover:border-slate-300 text-slate-700'
-                }`}
-              >
-                <div className="font-semibold">{acc.label}</div>
-                <div className="text-[11px] text-slate-500 truncate mt-0.5">{acc.desc}</div>
-              </button>
-            ))}
-          </div>
 
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
             <div>
@@ -106,6 +83,8 @@ export default function LoginView({ onLogin }: { onLogin: (user: AuthUser) => vo
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                placeholder="name@company.com"
+                autoComplete="email"
                 required
                 className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
@@ -116,6 +95,8 @@ export default function LoginView({ onLogin }: { onLogin: (user: AuthUser) => vo
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter your password"
+                autoComplete="current-password"
                 required
                 className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />

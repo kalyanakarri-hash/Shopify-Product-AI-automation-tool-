@@ -10,6 +10,14 @@ import { getPipelineRunningState, runAutomationPipeline } from './services/pipel
 
 const app = express();
 
+app.disable('x-powered-by');
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  next();
+});
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 
@@ -39,7 +47,7 @@ if (fs.existsSync(clientDistDir)) {
 }
 
 // Background Auto-Polling Scheduler (watches Master Sheet for rows marked "Upload")
-if (cron.validate(env.autoPollCron)) {
+if (!process.env.VERCEL && cron.validate(env.autoPollCron)) {
   cron.schedule(env.autoPollCron, async () => {
     if (!stateStore.isAutoPollEnabled() || getPipelineRunningState()) {
       return;
@@ -59,8 +67,12 @@ if (cron.validate(env.autoPollCron)) {
   });
 }
 
-app.listen(env.port, () => {
-  console.log(`\n🚀 Shopify AI Product Automation & Export Portal running on http://localhost:${env.port}`);
-  console.log(`   Mode: ${env.automationMode.toUpperCase()} | Unicommerce Inventory Write Guard: ACTIVE (Read-Only)`);
-  console.log(`   Auto-Poll Cron: ${env.autoPollCron} (${stateStore.isAutoPollEnabled() ? 'ENABLED' : 'PAUSED'})\n`);
-});
+if (!process.env.VERCEL) {
+  app.listen(env.port, () => {
+    console.log(`\n🚀 Shopify AI Product Automation & Export Portal running on http://localhost:${env.port}`);
+    console.log(`   Mode: ${env.automationMode.toUpperCase()} | Unicommerce Inventory Write Guard: ACTIVE (Read-Only)`);
+    console.log(`   Auto-Poll Cron: ${env.autoPollCron} (${stateStore.isAutoPollEnabled() ? 'ENABLED' : 'PAUSED'})\n`);
+  });
+}
+
+export default app;

@@ -7,6 +7,30 @@ export interface AuthUser {
   role: UserRole;
 }
 
+export interface AdminUserRecord extends AuthUser {
+  active: boolean;
+  createdAt: string;
+  lastLoginAt?: string;
+}
+
+export interface AuditLogEntry {
+  id: string;
+  timestamp: string;
+  action: string;
+  status: 'success' | 'failed';
+  userId: string;
+  userName: string;
+  userEmail: string;
+  userRole: UserRole | 'anonymous';
+  ipAddress?: string;
+  brandId?: string;
+  brandName?: string;
+  filename?: string;
+  rowCount?: number;
+  summary: string;
+  details?: Record<string, unknown>;
+}
+
 export type AutomationStatus =
   | 'Dont Upload'
   | 'Upload'

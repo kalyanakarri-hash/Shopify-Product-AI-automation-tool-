@@ -9,8 +9,16 @@ import { stateStore } from '../store/stateStore.js';
 import {
   AuthedRequest,
   authenticateCredentials,
+  changeUserPassword,
+  checkLoginRateLimit,
+  clearFailedLogins,
+  createUserAccount,
+  getClientIp,
+  recordFailedLogin,
   requireAuth,
   requireRoles,
+  sanitizeUser,
+  updateUserAccount,
 } from '../services/authService.js';
 import {
   buildExportFileBuffer,
@@ -38,10 +46,40 @@ import {
   parseListingWorkbookBuffer,
 } from '../services/driveSheetGeneratorService.js';
 import { testShopifyStoreConnection } from '../services/shopifyService.js';
-import { AutomationStatus, BrandSheetConfig, MasterSheetRow } from '../types/index.js';
+import { AuditAction, AutomationStatus, BrandSheetConfig, MasterSheetRow, UserRole } from '../types/index.js';
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024 } });
+
+function logAudit(
+  req: AuthedRequest,
+  entry: {
+    action: AuditAction;
+    status?: 'success' | 'failed';
+    brandId?: string;
+    brandName?: string;
+    filename?: string;
+    rowCount?: number;
+    summary: string;
+    details?: Record<string, unknown>;
+  }
+) {
+  stateStore.addAuditLog({
+    action: entry.action,
+    status: entry.status || 'success',
+    userId: req.user?.id || 'anonymous',
+    userName: req.user?.name || 'Anonymous',
+    userEmail: req.user?.email || 'unknown',
+    userRole: req.user?.role || 'anonymous',
+    ipAddress: getClientIp(req),
+    brandId: entry.brandId,
+    brandName: entry.brandName,
+    filename: entry.filename,
+    rowCount: entry.rowCount,
+    summary: entry.summary,
+    details: entry.details,
+  });
+}
 
 function getDynamicIntegrations() {
   const conn = stateStore.getStoreConnection();
@@ -80,9 +118,18 @@ function getDynamicIntegrations() {
 }
 
 // ----------------------------------------------------------------------------
-// Auth Endpoints
+// Auth Endpoints (Rate-Limited & Audited)
 // ----------------------------------------------------------------------------
-router.post('/auth/login', (req, res) => {
+router.post('/auth/login', (req: AuthedRequest, res) => {
+  const ip = getClientIp(req);
+  const limit = checkLoginRateLimit(ip);
+  if (!limit.allowed) {
+    res.status(429).json({
+      error: `Too many failed login attempts. Try again in ${limit.retryAfterSec || 60}s.`,
+    });
+    return;
+  }
+
   const schema = z.object({
     email: z.string().email(),
     password: z.string().min(1),
@@ -92,16 +139,258 @@ router.post('/auth/login', (req, res) => {
     res.status(400).json({ error: 'Valid email and password are required.' });
     return;
   }
+
   const result = authenticateCredentials(parsed.data.email, parsed.data.password);
-  if (!result) {
-    res.status(401).json({ error: 'Invalid credentials.' });
+  if ('error' in result) {
+    recordFailedLogin(ip);
+    stateStore.addAuditLog({
+      action: 'AUTH_LOGIN_FAILED',
+      status: 'failed',
+      userId: 'anonymous',
+      userName: parsed.data.email,
+      userEmail: parsed.data.email.toLowerCase(),
+      userRole: 'anonymous',
+      ipAddress: ip,
+      summary: `Failed login attempt for ${parsed.data.email}: ${result.error}`,
+    });
+    res.status(401).json({ error: result.error });
     return;
   }
+
+  clearFailedLogins(ip);
+  stateStore.addAuditLog({
+    action: 'AUTH_LOGIN',
+    status: 'success',
+    userId: result.user.id,
+    userName: result.user.name,
+    userEmail: result.user.email,
+    userRole: result.user.role,
+    ipAddress: ip,
+    summary: `${result.user.name} (${result.user.role}) signed in.`,
+  });
   res.json(result);
 });
 
 router.get('/auth/me', requireAuth, (req: AuthedRequest, res) => {
   res.json({ user: req.user });
+});
+
+router.post('/auth/change-password', requireAuth, (req: AuthedRequest, res) => {
+  const schema = z.object({
+    currentPassword: z.string().min(1),
+    newPassword: z.string().min(8, 'New password must be at least 8 characters.'),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid password payload.' });
+    return;
+  }
+  try {
+    changeUserPassword(req.user!.id, parsed.data.currentPassword, parsed.data.newPassword);
+    logAudit(req, {
+      action: 'PASSWORD_CHANGED',
+      summary: `${req.user!.name} changed their account password.`,
+    });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Password update failed.' });
+  }
+});
+
+// ----------------------------------------------------------------------------
+// Admin User Management & Security Overview (Admin Only)
+// ----------------------------------------------------------------------------
+router.get('/admin/users', requireAuth, requireRoles('admin'), (_req, res) => {
+  const users = stateStore.getUsers().map(sanitizeUser);
+  const usingDefaultJwtSecret =
+    !process.env.JWT_SECRET || env.jwtSecret === 'dev-shopify-automation-secret-change-me';
+  res.json({
+    users,
+    security: {
+      usingDefaultJwtSecret,
+      mode: stateStore.getStoreConnection().mode,
+      tokenExpiry: '12h',
+      rateLimitWindowMinutes: 15,
+      rateLimitMaxAttempts: 10,
+    },
+  });
+});
+
+router.post('/admin/users', requireAuth, requireRoles('admin'), (req: AuthedRequest, res) => {
+  const schema = z.object({
+    email: z.string().email(),
+    name: z.string().min(2),
+    role: z.enum(['admin', 'ops', 'developer', 'viewer']),
+    password: z.string().min(8, 'Password must be at least 8 characters.'),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid user details.' });
+    return;
+  }
+  try {
+    const created = createUserAccount(parsed.data);
+    logAudit(req, {
+      action: 'USER_CREATED',
+      summary: `Created user ${created.name} (${created.email}) with role ${created.role}.`,
+      details: { targetUserId: created.id, targetEmail: created.email, role: created.role },
+    });
+    res.json({ user: sanitizeUser(created), users: stateStore.getUsers().map(sanitizeUser) });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to create user.' });
+  }
+});
+
+router.patch('/admin/users/:userId', requireAuth, requireRoles('admin'), (req: AuthedRequest, res) => {
+  const userId = String(req.params.userId);
+  const schema = z.object({
+    name: z.string().min(2).optional(),
+    role: z.enum(['admin', 'ops', 'developer', 'viewer']).optional(),
+    active: z.boolean().optional(),
+    newPassword: z.string().min(8, 'Password must be at least 8 characters.').optional(),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid update payload.' });
+    return;
+  }
+  if (userId === req.user!.id && parsed.data.active === false) {
+    res.status(400).json({ error: 'You cannot disable your own admin account.' });
+    return;
+  }
+  if (userId === req.user!.id && parsed.data.role && parsed.data.role !== 'admin') {
+    res.status(400).json({ error: 'You cannot demote your own admin role.' });
+    return;
+  }
+  try {
+    const updated = updateUserAccount(userId, parsed.data as {
+      name?: string;
+      role?: UserRole;
+      active?: boolean;
+      newPassword?: string;
+    });
+    logAudit(req, {
+      action: 'USER_UPDATED',
+      summary: `Updated user ${updated.email} (${updated.role}, ${updated.active ? 'active' : 'disabled'})${parsed.data.newPassword ? ' + password reset' : ''}.`,
+      details: {
+        targetUserId: updated.id,
+        targetEmail: updated.email,
+        role: updated.role,
+        active: updated.active,
+        passwordReset: Boolean(parsed.data.newPassword),
+      },
+    });
+    res.json({ user: sanitizeUser(updated), users: stateStore.getUsers().map(sanitizeUser) });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to update user.' });
+  }
+});
+
+// ----------------------------------------------------------------------------
+// Audit Log Query & Excel Export
+// ----------------------------------------------------------------------------
+function filterAuditLogs(query: Record<string, unknown>) {
+  let logs = stateStore.getAuditLogs();
+  const action = typeof query.action === 'string' ? query.action : '';
+  const brandId = typeof query.brandId === 'string' ? query.brandId : '';
+  const userId = typeof query.userId === 'string' ? query.userId : '';
+  const search = typeof query.search === 'string' ? query.search.trim().toLowerCase() : '';
+  const category = typeof query.category === 'string' ? query.category : '';
+
+  if (category === 'uploads') {
+    logs = logs.filter((l) =>
+      ['SHEET_IMPORT', 'SHEET_GENERATE_DRIVE', 'SHEET_ROW_UPSERT', 'SHEET_STATUS_CHANGE'].includes(
+        l.action
+      )
+    );
+  } else if (category === 'pipeline') {
+    logs = logs.filter((l) => ['PIPELINE_RUN', 'SHOPIFY_SYNC'].includes(l.action));
+  } else if (category === 'exports') {
+    logs = logs.filter((l) => l.action === 'EXPORT_DOWNLOAD');
+  } else if (category === 'auth') {
+    logs = logs.filter((l) =>
+      ['AUTH_LOGIN', 'AUTH_LOGIN_FAILED', 'PASSWORD_CHANGED', 'USER_CREATED', 'USER_UPDATED'].includes(
+        l.action
+      )
+    );
+  } else if (category === 'admin') {
+    logs = logs.filter((l) =>
+      ['SETTINGS_UPDATED', 'BRAND_UPDATED', 'USER_CREATED', 'USER_UPDATED'].includes(l.action)
+    );
+  }
+
+  if (action && action !== 'ALL') logs = logs.filter((l) => l.action === action);
+  if (brandId && brandId !== 'ALL') logs = logs.filter((l) => l.brandId === brandId);
+  if (userId && userId !== 'ALL') logs = logs.filter((l) => l.userId === userId);
+  if (search) {
+    logs = logs.filter(
+      (l) =>
+        l.userName.toLowerCase().includes(search) ||
+        l.userEmail.toLowerCase().includes(search) ||
+        l.summary.toLowerCase().includes(search) ||
+        (l.filename || '').toLowerCase().includes(search) ||
+        (l.brandName || '').toLowerCase().includes(search) ||
+        JSON.stringify(l.details || {}).toLowerCase().includes(search)
+    );
+  }
+  return logs;
+}
+
+router.get('/audit-logs', requireAuth, requireRoles('admin', 'ops', 'developer'), (req, res) => {
+  const limit = Math.min(Number(req.query.limit) || 250, 1000);
+  const filtered = filterAuditLogs(req.query as Record<string, unknown>);
+  res.json({
+    total: filtered.length,
+    logs: filtered.slice(0, limit),
+  });
+});
+
+router.get('/audit-logs/export', requireAuth, requireRoles('admin', 'ops', 'developer'), async (req, res) => {
+  const filtered = filterAuditLogs(req.query as Record<string, unknown>);
+  const workbook = new ExcelJS.Workbook();
+  const ws = workbook.addWorksheet('Audit Log');
+  ws.columns = [
+    { header: 'Timestamp (UTC)', key: 'timestamp', width: 24 },
+    { header: 'Action', key: 'action', width: 22 },
+    { header: 'Status', key: 'status', width: 10 },
+    { header: 'User Name', key: 'userName', width: 24 },
+    { header: 'User Email', key: 'userEmail', width: 28 },
+    { header: 'Role', key: 'userRole', width: 12 },
+    { header: 'IP Address', key: 'ipAddress', width: 18 },
+    { header: 'Brand', key: 'brandName', width: 18 },
+    { header: 'Uploaded File', key: 'filename', width: 38 },
+    { header: 'Rows', key: 'rowCount', width: 10 },
+    { header: 'Summary', key: 'summary', width: 64 },
+  ];
+  ws.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+  ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+
+  for (const log of filtered) {
+    ws.addRow({
+      timestamp: log.timestamp,
+      action: log.action,
+      status: log.status,
+      userName: log.userName,
+      userEmail: log.userEmail,
+      userRole: log.userRole,
+      ipAddress: log.ipAddress || '',
+      brandName: log.brandName || '',
+      filename: log.filename || '',
+      rowCount: log.rowCount ?? '',
+      summary: log.summary,
+    });
+  }
+
+  const buf = Buffer.from(await workbook.xlsx.writeBuffer());
+  res.setHeader(
+    'Content-Type',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  );
+  res.setHeader(
+    'Content-Disposition',
+    `attachment; filename="shopify-automation-audit-log-${new Date().toISOString().slice(0, 10)}.xlsx"`
+  );
+  res.send(buf);
 });
 
 // ----------------------------------------------------------------------------
@@ -235,6 +524,11 @@ router.patch('/system/connection', requireAuth, requireRoles('admin', 'developer
   }
 
   stateStore.updateStoreConnection(patch);
+  logAudit(req as AuthedRequest, {
+    action: 'SETTINGS_UPDATED',
+    summary: `Updated store connection settings (${Object.keys(patch).join(', ') || 'no changes'}).`,
+    details: { changedKeys: Object.keys(patch) },
+  });
   res.json({ ok: true, integrations: getDynamicIntegrations() });
 });
 
@@ -257,6 +551,15 @@ router.patch('/system/config', requireAuth, requireRoles('admin', 'developer'), 
   if (typeof autoPollEnabled === 'boolean') {
     stateStore.setAutoPollEnabled(autoPollEnabled);
   }
+  logAudit(req as AuthedRequest, {
+    action: 'SETTINGS_UPDATED',
+    summary: 'Updated image/QA/auto-poll system configuration.',
+    details: {
+      imageConfigUpdated: Boolean(imageConfig),
+      qaConfigUpdated: Boolean(qaConfig),
+      autoPollEnabled,
+    },
+  });
   res.json({
     imageConfig: stateStore.getImageConfig(),
     qaConfig: stateStore.getQAConfig(),
@@ -264,8 +567,12 @@ router.patch('/system/config', requireAuth, requireRoles('admin', 'developer'), 
   });
 });
 
-router.post('/system/reset-demo', requireAuth, requireRoles('admin', 'developer'), (_req, res) => {
+router.post('/system/reset-demo', requireAuth, requireRoles('admin', 'developer'), (req, res) => {
   const state = stateStore.resetDemoState();
+  logAudit(req as AuthedRequest, {
+    action: 'SETTINGS_UPDATED',
+    summary: 'Cleared runtime catalog & pipeline state (reset-demo).',
+  });
   res.json({
     ok: true,
     masterSheetCount: state.masterSheet.length,
@@ -337,6 +644,12 @@ router.post('/brands', requireAuth, requireRoles('admin', 'developer'), (req, re
     color: body.color || '#6366f1',
   };
   stateStore.upsertBrand(brand);
+  logAudit(req as AuthedRequest, {
+    action: 'BRAND_UPDATED',
+    brandId: brand.id,
+    brandName: brand.name,
+    summary: `Added brand master sheet "${brand.name}" (${brand.code}).`,
+  });
   res.json({ brand, brands: stateStore.getBrands() });
 });
 
@@ -346,7 +659,14 @@ router.delete('/brands/:brandId', requireAuth, requireRoles('admin', 'developer'
     res.status(400).json({ error: 'At least one Brand Master Sheet is required.' });
     return;
   }
+  const target = stateStore.getBrandById(brandId);
   stateStore.deleteBrand(brandId);
+  logAudit(req as AuthedRequest, {
+    action: 'BRAND_UPDATED',
+    brandId,
+    brandName: target?.name,
+    summary: `Deleted brand master sheet "${target?.name || brandId}".`,
+  });
   res.json({ ok: true, brands: stateStore.getBrands() });
 });
 
@@ -457,6 +777,15 @@ router.post('/sheet/row', requireAuth, requireRoles('admin', 'ops', 'developer')
     }
   }
 
+  logAudit(req, {
+    action: 'SHEET_ROW_UPSERT',
+    brandId: saved.brandId,
+    brandName: saved.brandName,
+    rowCount: 1,
+    summary: `Saved SKU ${saved.sku} (${saved.title}) in ${saved.brandName} with status "${saved.automationStatus}".`,
+    details: { sku: saved.sku, automationStatus: saved.automationStatus },
+  });
+
   res.json({ row: saved, autoStartedRun });
 });
 
@@ -500,6 +829,15 @@ router.patch(
         // Another run is already active
       }
     }
+
+    logAudit(req, {
+      action: 'SHEET_STATUS_CHANGE',
+      brandId,
+      brandName: updatedRow?.brandName,
+      rowCount: 1,
+      summary: `Changed SKU ${updatedRow?.sku || `row #${rowNumber}`} status to "${automationStatus}".`,
+      details: { sku: updatedRow?.sku, rowNumber, automationStatus, reason },
+    });
 
     res.json({
       row: updatedRow,
@@ -571,6 +909,21 @@ router.post(
         listingRows,
       });
 
+      logAudit(req, {
+        action: 'SHEET_GENERATE_DRIVE',
+        brandId: brand.id,
+        brandName: brand.name,
+        filename: generated.filename,
+        rowCount: generated.matchedCount,
+        summary: `Generated Master Sheet "${generated.filename}" from Drive folder (${generated.matchedCount}/${generated.totalDriveSkus} SKUs matched).`,
+        details: {
+          driveFolderUrl,
+          totalDriveSkus: generated.totalDriveSkus,
+          matchedCount: generated.matchedCount,
+          sourceFile: req.file?.originalname,
+        },
+      });
+
       res.setHeader(
         'Content-Type',
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -596,6 +949,12 @@ router.post(
     try {
       const brandId = typeof req.body?.brandId === 'string' ? req.body.brandId : undefined;
       const result = await syncMasterSheetWithShopifyLiveStatus(brandId);
+      logAudit(req as AuthedRequest, {
+        action: 'SHOPIFY_SYNC',
+        brandId,
+        summary: 'Reconciled Master Sheet statuses and URLs with live Shopify store.',
+        details: result as unknown as Record<string, unknown>,
+      });
       res.json({
         ...result,
         rows: stateStore.getMasterSheet(),
@@ -798,6 +1157,25 @@ router.post(
         }
       }
 
+      logAudit(req, {
+        action: 'SHEET_IMPORT',
+        status: 'success',
+        brandId: brand.id,
+        brandName: brand.name,
+        filename: req.file.originalname,
+        rowCount: parsedRows.length,
+        summary: `${req.user?.name || 'User'} uploaded "${req.file.originalname}" to ${brand.name}: ${parsedRows.length} rows (${uploadQueuedCount} Upload, ${priceUpdateQueuedCount} Price Update, ${goLiveCount} GO live).`,
+        details: {
+          fileSizeBytes: req.file.size,
+          uploadQueuedCount,
+          priceUpdateQueuedCount,
+          goLiveCount,
+          forbiddenColumns,
+          sampleSkus: parsedRows.slice(0, 10).map((r) => r.sku),
+          autoTriggeredRunId: autoStartedRun?.id,
+        },
+      });
+
       res.json({
         brandName: brand.name,
         importedCount: parsedRows.length,
@@ -809,6 +1187,17 @@ router.post(
         autoStartedRun,
       });
     } catch (err) {
+      logAudit(req, {
+        action: 'SHEET_IMPORT',
+        status: 'failed',
+        brandId: brand.id,
+        brandName: brand.name,
+        filename: req.file.originalname,
+        summary: `Failed sheet upload "${req.file.originalname}" to ${brand.name}: ${
+          err instanceof Error ? err.message : 'Invalid file'
+        }`,
+        details: { fileSizeBytes: req.file.size },
+      });
       res.status(400).json({
         error: `Failed to parse spreadsheet: ${err instanceof Error ? err.message : 'Invalid file'}`,
       });
@@ -837,10 +1226,22 @@ router.post(
       };
       if (runAsync) {
         const run = startAutomationPipelineAsync(triggerMeta);
+        logAudit(req, {
+          action: 'PIPELINE_RUN',
+          brandId,
+          summary: `Started async automation pipeline (${run.id})${brandId ? ` for brand ${brandId}` : ''}.`,
+          details: { runId: run.id, onlySkus, skipImageProcessing },
+        });
         res.status(202).json({ run });
         return;
       }
       const run = await runAutomationPipeline(triggerMeta);
+      logAudit(req, {
+        action: 'PIPELINE_RUN',
+        brandId,
+        summary: `Executed automation pipeline (${run.id}) — ${run.summary.qaPassedAndWentLive} GO live, ${run.summary.qaRejectedNotToTake} blocked.`,
+        details: { runId: run.id, onlySkus, skipImageProcessing, summary: run.summary },
+      });
       res.json({ run });
     } catch (err) {
       res.status(409).json({
@@ -973,6 +1374,11 @@ router.post('/export/workbook/download', requireAuth, async (req: AuthedRequest,
       filters,
       exportedBy: req.user?.name || 'Portal User',
     });
+    logAudit(req, {
+      action: 'EXPORT_DOWNLOAD',
+      filename: file.filename,
+      summary: `Downloaded Master Multi-Sheet Workbook "${file.filename}".`,
+    });
     res.setHeader('Content-Type', file.mimeType);
     res.setHeader('Content-Disposition', `attachment; filename="${file.filename}"`);
     res.send(file.buffer);
@@ -1026,6 +1432,12 @@ router.post('/export/:entity/download', requireAuth, async (req: AuthedRequest, 
       filters,
       search,
       exportedBy: req.user?.name || 'Portal User',
+    });
+    logAudit(req, {
+      action: 'EXPORT_DOWNLOAD',
+      filename: file.filename,
+      summary: `Exported ${entity} as ${format.toUpperCase()} ("${file.filename}").`,
+      details: { entity, format },
     });
     res.setHeader('Content-Type', file.mimeType);
     res.setHeader('Content-Disposition', `attachment; filename="${file.filename}"`);

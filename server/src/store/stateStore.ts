@@ -1,7 +1,10 @@
 import fs from 'fs';
 import path from 'path';
+import bcrypt from 'bcryptjs';
+import { v4 as uuid } from 'uuid';
 import { env } from '../config/env.js';
 import {
+  AuditLogEntry,
   BrandSheetConfig,
   ExportHistoryEntry,
   ExportPreset,
@@ -14,6 +17,7 @@ import {
   ShopifyProductRecord,
   SlackNotificationRecord,
   StoreConnectionSettings,
+  StoredUser,
 } from '../types/index.js';
 
 interface RuntimeState {
@@ -30,6 +34,50 @@ interface RuntimeState {
   exportPresets: ExportPreset[];
   exportHistory: ExportHistoryEntry[];
   autoPollEnabled: boolean;
+  users: StoredUser[];
+  auditLogs: AuditLogEntry[];
+}
+
+function createSeedUsers(): StoredUser[] {
+  const now = new Date().toISOString();
+  return [
+    {
+      id: 'usr-admin',
+      email: 'admin@storeops.local',
+      name: 'Catalog Admin',
+      role: 'admin',
+      passwordHash: bcrypt.hashSync(process.env.ADMIN_INITIAL_PASSWORD || 'admin123', 10),
+      active: true,
+      createdAt: now,
+    },
+    {
+      id: 'usr-ops',
+      email: 'ops@storeops.local',
+      name: 'Project Manager (Ops)',
+      role: 'ops',
+      passwordHash: bcrypt.hashSync('ops123', 10),
+      active: true,
+      createdAt: now,
+    },
+    {
+      id: 'usr-dev',
+      email: 'dev@storeops.local',
+      name: 'Shopify Developer',
+      role: 'developer',
+      passwordHash: bcrypt.hashSync('dev123', 10),
+      active: true,
+      createdAt: now,
+    },
+    {
+      id: 'usr-viewer',
+      email: 'viewer@storeops.local',
+      name: 'Export Viewer',
+      role: 'viewer',
+      passwordHash: bcrypt.hashSync('viewer123', 10),
+      active: true,
+      createdAt: now,
+    },
+  ];
 }
 
 const STATE_FILE = path.join(env.runtimeDir, 'state.json');
@@ -668,6 +716,8 @@ class StateStore {
       exportPresets: createDefaultExportPresets(),
       exportHistory: [],
       autoPollEnabled: env.autoPollEnabled,
+      users: createSeedUsers(),
+      auditLogs: [],
     };
   }
 
@@ -701,6 +751,11 @@ class StateStore {
               ? parsed.exportPresets
               : defaults.exportPresets,
           exportHistory: Array.isArray(parsed.exportHistory) ? parsed.exportHistory : [],
+          users:
+            Array.isArray(parsed.users) && parsed.users.length > 0
+              ? parsed.users
+              : defaults.users,
+          auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : [],
         };
       } catch {
         // Fallback to clean seed state
@@ -726,6 +781,8 @@ class StateStore {
 
   clearAllData(): RuntimeState {
     const keepConnection = this.state.storeConnection;
+    const keepUsers = this.state.users;
+    const keepAuditLogs = this.state.auditLogs;
     const keepBrands = this.state.brands.map((b) =>
       b.id === 'brand-6' && b.name.toLowerCase().includes('carlton')
         ? { ...b, name: 'Savoy Paris', code: 'SAV', sheetTabName: 'Savoy Paris Master', defaultVendor: 'Savoy Paris' }
@@ -735,6 +792,8 @@ class StateStore {
     this.state = {
       ...this.defaultState(),
       storeConnection: keepConnection,
+      users: keepUsers,
+      auditLogs: keepAuditLogs,
       brands: !hasLegacyNames && keepBrands.length >= 6 ? keepBrands : createSeedBrands(),
       masterSheet: [],
       shopifyProducts: [],
@@ -1108,6 +1167,49 @@ class StateStore {
 
   isAutoPollEnabled(): boolean {
     return this.state.autoPollEnabled;
+  }
+
+  // ---- Users & Audit Log ----
+  getUsers(): StoredUser[] {
+    return this.state.users;
+  }
+
+  getUserById(id: string): StoredUser | undefined {
+    return this.state.users.find((u) => u.id === id);
+  }
+
+  getUserByEmail(email: string): StoredUser | undefined {
+    const norm = email.trim().toLowerCase();
+    return this.state.users.find((u) => u.email.toLowerCase() === norm);
+  }
+
+  upsertUser(user: StoredUser): StoredUser {
+    const idx = this.state.users.findIndex((u) => u.id === user.id);
+    if (idx >= 0) {
+      this.state.users[idx] = user;
+    } else {
+      this.state.users.push(user);
+    }
+    this.persist();
+    return user;
+  }
+
+  getAuditLogs(): AuditLogEntry[] {
+    return this.state.auditLogs;
+  }
+
+  addAuditLog(
+    entry: Omit<AuditLogEntry, 'id' | 'timestamp'> & { id?: string; timestamp?: string }
+  ): AuditLogEntry {
+    const record: AuditLogEntry = {
+      ...entry,
+      id: entry.id || `aud-${uuid().slice(0, 12)}`,
+      timestamp: entry.timestamp || new Date().toISOString(),
+    };
+    this.state.auditLogs.unshift(record);
+    this.state.auditLogs = this.state.auditLogs.slice(0, 1000);
+    this.persist();
+    return record;
   }
 }
 

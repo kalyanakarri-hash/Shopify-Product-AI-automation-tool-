@@ -5,3 +5,5 @@ data/runtime/
 data/processed-images/
 *.log
 .DS_Store
+
+.vercel

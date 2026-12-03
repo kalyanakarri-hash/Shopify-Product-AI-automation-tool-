@@ -7,6 +7,7 @@ import {
   Settings,
   LogOut,
   Sparkles,
+  Shield,
 } from 'lucide-react';
 import {
   apiFetch,
@@ -27,8 +28,9 @@ import MasterSheetView from './components/MasterSheetView';
 import QAExceptionsView from './components/QAExceptionsView';
 import ExportPortalView from './components/ExportPortalView';
 import SettingsView from './components/SettingsView';
+import AdminAuditView from './components/AdminAuditView';
 
-type TabId = 'dashboard' | 'sheet' | 'qa' | 'export' | 'settings';
+type TabId = 'dashboard' | 'sheet' | 'qa' | 'export' | 'settings' | 'admin';
 
 export default function App() {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -227,6 +229,9 @@ export default function App() {
     { id: 'qa', label: 'AI QA & Exceptions', icon: ShieldCheck, badge: blockedCount || undefined },
     { id: 'export', label: 'Exporter', icon: Download },
     { id: 'settings', label: 'Store & Sheet Setup', icon: Settings },
+    ...(canOperate
+      ? [{ id: 'admin' as TabId, label: 'Admin & Audit Log', icon: Shield }]
+      : []),
   ];
 
   return (
@@ -367,6 +372,14 @@ export default function App() {
               qaConfig={status.qaConfig as QAConfig}
               canEdit={canConfigure}
               onSaved={refreshAll}
+            />
+          )}
+
+          {activeTab === 'admin' && canOperate && (
+            <AdminAuditView
+              currentUser={user}
+              brands={brands}
+              onNotify={showToast}
             />
           )}
         </div>

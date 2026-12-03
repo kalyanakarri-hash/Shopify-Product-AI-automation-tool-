@@ -20,11 +20,16 @@ function parseNum(val: string | undefined, fallback: number): number {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
+const IS_VERCEL = Boolean(process.env.VERCEL);
+const WRITABLE_BASE_DIR = IS_VERCEL
+  ? path.join('/tmp', 'shopify-product-automation')
+  : path.join(ROOT_DIR, 'data');
+
 export const env = {
   rootDir: ROOT_DIR,
   dataDir: path.join(ROOT_DIR, 'data'),
-  runtimeDir: path.join(ROOT_DIR, 'data', 'runtime'),
-  processedImagesDir: path.join(ROOT_DIR, 'data', 'processed-images'),
+  runtimeDir: path.join(WRITABLE_BASE_DIR, 'runtime'),
+  processedImagesDir: path.join(WRITABLE_BASE_DIR, 'processed-images'),
   port: parseNum(process.env.PORT, 3001),
   nodeEnv: process.env.NODE_ENV || 'development',
   jwtSecret: process.env.JWT_SECRET || 'dev-shopify-automation-secret-change-me',
