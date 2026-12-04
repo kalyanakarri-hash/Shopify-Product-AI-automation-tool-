@@ -1183,6 +1183,7 @@ router.post(
         brandName: brand.name,
         importedCount: parsedRows.length,
         uploadQueuedCount,
+        imageUploadQueuedCount,
         priceUpdateQueuedCount,
         goLiveCount,
         forbiddenInventoryColumnsDetected: forbiddenColumns,

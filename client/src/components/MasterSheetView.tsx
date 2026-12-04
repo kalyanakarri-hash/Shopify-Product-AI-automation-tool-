@@ -285,6 +285,7 @@ export default function MasterSheetView({
         brandName: string;
         importedCount: number;
         uploadQueuedCount?: number;
+        imageUploadQueuedCount?: number;
         priceUpdateQueuedCount?: number;
         goLiveCount?: number;
         forbiddenInventoryColumnsDetected: string[];
@@ -294,6 +295,7 @@ export default function MasterSheetView({
         ? ` ⚠️ Unicommerce Guard detected & ignored forbidden stock column(s): ${res.forbiddenInventoryColumnsDetected.join(', ')}.`
         : '';
       const uploadCount = res.uploadQueuedCount ?? 0;
+      const imageUploadCount = res.imageUploadQueuedCount ?? 0;
       const priceCount = res.priceUpdateQueuedCount ?? 0;
       const goLiveCount = res.goLiveCount ?? 0;
 
@@ -301,7 +303,7 @@ export default function MasterSheetView({
         // Seamlessly transition straight from Import -> Live 5-Step Automation Progress Bar!
         setImportProgress(null);
         setImportBanner(
-          `Imported ${res.importedCount} row(s) into "${res.brandName}" (${uploadCount} Upload, ${priceCount} Price Update, ${goLiveCount} already GO live) — Automation started automatically!${warning}`
+          `Imported ${res.importedCount} row(s) into "${res.brandName}" (${uploadCount} Upload, ${imageUploadCount} Image Upload, ${priceCount} Price Update, ${goLiveCount} already GO live) — Automation started automatically!${warning}`
         );
         onAttachRun(res.autoStartedRun);
       } else {
@@ -662,6 +664,7 @@ export default function MasterSheetView({
                     >
                       <option value="Dont Upload">Dont Upload</option>
                       <option value="Upload">Upload</option>
+                      <option value="Image Upload">Image Upload</option>
                       <option value="Price Update">Price Update</option>
                       <option value="Uploaded">Uploaded</option>
                       <option value="GO live">GO live</option>
@@ -817,6 +820,7 @@ export default function MasterSheetView({
                   >
                     <option value="Dont Upload">Dont Upload</option>
                     <option value="Upload">Upload (Full Product + Images + QA)</option>
+                    <option value="Image Upload">Image Upload (Images Only — No Content Change)</option>
                     <option value="Price Update">Price Update (MRP / LP Only — Fast Track)</option>
                     <option value="Not to take">Not to take</option>
                   </select>
