@@ -1,6 +1,7 @@
 export type AutomationStatus =
   | 'Dont Upload'
   | 'Upload'
+  | 'Image Upload'
   | 'Price Update'
   | 'Uploaded'
   | 'GO live'

@@ -26,6 +26,7 @@ import LivePipelineProgress, { ImportProgressState } from './LivePipelineProgres
 const STATUS_BADGE: Record<AutomationStatus, string> = {
   'Dont Upload': 'bg-slate-100 text-slate-700 border-slate-200',
   Upload: 'bg-indigo-100 text-indigo-800 border-indigo-200',
+  'Image Upload': 'bg-amber-100 text-amber-800 border-amber-200',
   'Price Update': 'bg-violet-100 text-violet-800 border-violet-200',
   Uploaded: 'bg-sky-100 text-sky-800 border-sky-200',
   'GO live': 'bg-emerald-100 text-emerald-800 border-emerald-200',
@@ -517,7 +518,10 @@ export default function MasterSheetView({
         activeRun?.status !== 'running' &&
         canEdit &&
         brandRows.some(
-          (r) => r.automationStatus === 'Upload' || r.automationStatus === 'Price Update'
+          (r) =>
+            r.automationStatus === 'Upload' ||
+            r.automationStatus === 'Image Upload' ||
+            r.automationStatus === 'Price Update'
         ) && (
           <div className="bg-white border border-indigo-200 rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs shadow-sm">
             <div className="text-slate-700">
@@ -525,7 +529,9 @@ export default function MasterSheetView({
                 {
                   brandRows.filter(
                     (r) =>
-                      r.automationStatus === 'Upload' || r.automationStatus === 'Price Update'
+                      r.automationStatus === 'Upload' ||
+                      r.automationStatus === 'Image Upload' ||
+                      r.automationStatus === 'Price Update'
                   ).length
                 }{' '}
                 SKU(s)
@@ -540,7 +546,10 @@ export default function MasterSheetView({
               Run Automation Now (
               {
                 brandRows.filter(
-                  (r) => r.automationStatus === 'Upload' || r.automationStatus === 'Price Update'
+                  (r) =>
+                    r.automationStatus === 'Upload' ||
+                    r.automationStatus === 'Image Upload' ||
+                    r.automationStatus === 'Price Update'
                 ).length
               }{' '}
               SKUs)
@@ -561,7 +570,7 @@ export default function MasterSheetView({
 
       {/* Status Filters */}
       <div className="flex items-center gap-2 flex-wrap">
-        {['ALL', 'Upload', 'Price Update', 'GO live', 'Not to take', 'Uploaded', 'Dont Upload'].map(
+        {['ALL', 'Upload', 'Image Upload', 'Price Update', 'GO live', 'Not to take', 'Uploaded', 'Dont Upload'].map(
           (st) => (
           <button
             key={st}

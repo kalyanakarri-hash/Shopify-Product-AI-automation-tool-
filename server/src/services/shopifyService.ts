@@ -1412,3 +1412,162 @@ export async function updateShopifyVariantPricingOnly(row: MasterSheetRow): Prom
   };
 }
 
+/**
+ * Image-Only Upload (Automation Status = "Image Upload"):
+ * Finds an existing Shopify product/variant by SKU or Product ID and uploads ONLY images
+ * (+ variant custom.gallery metafield) — zero content, variant, price, or inventory changes.
+ */
+export async function uploadImagesOnlyToExistingShopifyProduct(params: {
+  row: MasterSheetRow;
+  processedImages: ProcessedImageResult[];
+}): Promise<ShopifyProductRecord> {
+  const { row, processedImages } = params;
+  const creds = getActiveShopifyCreds();
+  const readyImages = processedImages.filter((i) => i.status === 'processed');
+
+  if (!creds.isLive) {
+    const products = stateStore.getShopifyProducts();
+    const existing = products.find(
+      (p) =>
+        (row.shopifyProductId && p.id === row.shopifyProductId) ||
+        p.variants.some((v) => v.sku.toLowerCase() === row.sku.toLowerCase())
+    );
+    if (!existing) {
+      throw new Error(
+        `SKU "${row.sku}" not found in Shopify catalog for Image Upload. Use status "Upload" for new products.`
+      );
+    }
+    const numericId = existing.id.split('/').pop()!;
+    const startPos = existing.images.length + 1;
+    const newMedia = readyImages.map((img, idx) => {
+      const mediaId = `gid://shopify/MediaImage/${numericId}${startPos + idx}`;
+      img.shopifyMediaId = mediaId;
+      img.shopifyCdnUrl = img.publicPreviewUrl;
+      img.mediaStatus = 'READY';
+      return {
+        id: mediaId,
+        position: startPos + idx,
+        url: img.publicPreviewUrl,
+        altText: img.altText,
+        width: img.processedWidth,
+        height: img.processedHeight,
+        status: 'READY' as const,
+      };
+    });
+    existing.images = [...existing.images, ...newMedia];
+    existing.updatedAt = new Date().toISOString();
+    return stateStore.upsertShopifyProduct(existing);
+  }
+
+  // LIVE SHOPIFY: Lookup variant by SKU (or fallback to shopifyProductId)
+  let targetProductId = row.shopifyProductId || '';
+  let targetVariantId = row.shopifyVariantId || '';
+
+  const findQuery = `
+    query findVariantBySku($query: String!) {
+      productVariants(first: 10, query: $query) {
+        edges {
+          node {
+            id
+            sku
+            product { id }
+          }
+        }
+      }
+    }
+  `;
+  const found = await shopifyGraphQL<{
+    productVariants: {
+      edges: Array<{ node: { id: string; sku: string; product: { id: string } } }>;
+    };
+  }>(findQuery, { query: `sku:${row.sku}` });
+
+  const matched = found.productVariants.edges.find(
+    (e) => e.node.sku.toLowerCase() === row.sku.toLowerCase()
+  )?.node;
+
+  if (matched) {
+    targetProductId = matched.product.id;
+    targetVariantId = matched.id;
+  }
+
+  if (!targetProductId) {
+    throw new Error(
+      `SKU "${row.sku}" was not found on Shopify for Image Upload. Use status "Upload" for new products.`
+    );
+  }
+
+  if (readyImages.length > 0) {
+    const staged = await uploadImagesToShopifyStaged(readyImages);
+    if (staged.length > 0) {
+      const createMediaMutation = `
+        mutation productCreateMedia($media: [CreateMediaInput!]!, $productId: ID!) {
+          productCreateMedia(media: $media, productId: $productId) {
+            media {
+              ... on MediaImage { id status }
+            }
+            mediaUserErrors { field message }
+          }
+        }
+      `;
+      const mediaRes = await shopifyGraphQL<{
+        productCreateMedia: {
+          media: Array<{ id?: string; status?: string }>;
+          mediaUserErrors: Array<{ field: string[]; message: string }>;
+        };
+      }>(createMediaMutation, {
+        productId: targetProductId,
+        media: staged.map((m) => ({
+          originalSource: m.resourceUrl,
+          alt: m.alt,
+          mediaContentType: 'IMAGE',
+        })),
+      });
+
+      if (mediaRes.productCreateMedia.mediaUserErrors?.length) {
+        throw new Error(
+          `Shopify productCreateMedia failed: ${mediaRes.productCreateMedia.mediaUserErrors
+            .map((e) => e.message)
+            .join('; ')}`
+        );
+      }
+
+      const mediaIds = (mediaRes.productCreateMedia.media || [])
+        .map((m) => m.id)
+        .filter((id): id is string => Boolean(id));
+
+      if (mediaIds.length > 0 && targetVariantId) {
+        const appendMutation = `
+          mutation productVariantAppendMedia($productId: ID!, $variantMedia: [ProductVariantAppendMediaInput!]!) {
+            productVariantAppendMedia(productId: $productId, variantMedia: $variantMedia) {
+              userErrors { field message }
+            }
+          }
+        `;
+        await shopifyGraphQL(appendMutation, {
+          productId: targetProductId,
+          variantMedia: [{ variantId: targetVariantId, mediaIds }],
+        });
+
+        await setMetafieldsInBatches([
+          {
+            ownerId: targetVariantId,
+            namespace: 'custom',
+            key: 'gallery',
+            type: 'list.file_reference',
+            value: JSON.stringify(mediaIds),
+          },
+        ]);
+      }
+
+      await new Promise((r) => setTimeout(r, 2500));
+    }
+  }
+
+  const fresh = await getShopifyProductById(targetProductId);
+  if (!fresh) {
+    throw new Error(`Product ${targetProductId} could not be fetched after Image Upload.`);
+  }
+  return fresh;
+}
+

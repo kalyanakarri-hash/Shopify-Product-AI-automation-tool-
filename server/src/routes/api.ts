@@ -1134,6 +1134,9 @@ router.post(
       const uploadQueuedCount = brandRowsAfterSync.filter(
         (r) => r.automationStatus === 'Upload'
       ).length;
+      const imageUploadQueuedCount = brandRowsAfterSync.filter(
+        (r) => r.automationStatus === 'Image Upload'
+      ).length;
       const priceUpdateQueuedCount = brandRowsAfterSync.filter(
         (r) => r.automationStatus === 'Price Update'
       ).length;
@@ -1141,10 +1144,10 @@ router.post(
         (r) => r.automationStatus === 'GO live'
       ).length;
 
-      // TRUE AUTOMATION: If imported sheet contains ANY "Upload" or "Price Update" rows,
-      // immediately launch the full pipeline (Images -> Shopify Draft & Preview URL -> AI QA -> GO live)!
+      // TRUE AUTOMATION: If imported sheet contains ANY "Upload", "Image Upload", or "Price Update" rows,
+      // immediately launch the full pipeline!
       let autoStartedRun = null;
-      if (uploadQueuedCount > 0 || priceUpdateQueuedCount > 0) {
+      if (uploadQueuedCount > 0 || imageUploadQueuedCount > 0 || priceUpdateQueuedCount > 0) {
         try {
           autoStartedRun = startAutomationPipelineAsync({
             triggeredBy: `Auto-Triggered on Sheet Import (${req.user?.name || 'User'})`,

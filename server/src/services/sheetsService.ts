@@ -125,6 +125,16 @@ function canSyncBrandLive(brand: BrandSheetConfig): boolean {
 function normalizeStatus(raw: string | undefined): AutomationStatus {
   const clean = (raw || '').trim().toLowerCase();
   if (clean === 'upload') return 'Upload';
+  if (
+    clean === 'image upload' ||
+    clean === 'image_upload' ||
+    clean === 'upload image' ||
+    clean === 'upload images' ||
+    clean === 'image only' ||
+    clean === 'only image'
+  ) {
+    return 'Image Upload';
+  }
   if (clean === 'price update' || clean === 'price_update' || clean === 'update price') {
     return 'Price Update';
   }
@@ -940,7 +950,7 @@ export async function buildUpgradedVipTemplateWorkbook(): Promise<Buffer> {
     ws.getCell(`A${r}`).dataValidation = {
       type: 'list',
       allowBlank: true,
-      formulae: ['"Dont Upload,Upload,Price Update,Uploaded,GO live,Not to take"'],
+      formulae: ['"Dont Upload,Upload,Image Upload,Price Update,Uploaded,GO live,Not to take"'],
     };
   }
 
@@ -1236,7 +1246,7 @@ export async function buildUpdatedMasterSheetWorkbook(brandId?: string): Promise
     ws.getCell(`A${rowNum}`).dataValidation = {
       type: 'list',
       allowBlank: false,
-      formulae: ['"Dont Upload,Upload,Price Update,Uploaded,GO live,Not to take"'],
+      formulae: ['"Dont Upload,Upload,Image Upload,Price Update,Uploaded,GO live,Not to take"'],
     };
   }
 

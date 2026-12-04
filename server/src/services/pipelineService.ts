@@ -22,6 +22,7 @@ import {
   getShopifyProductById,
   listShopifyProducts,
   updateShopifyVariantPricingOnly,
+  uploadImagesOnlyToExistingShopifyProduct,
 } from './shopifyService.js';
 import {
   sendExceptionReportSlackNotification,
@@ -242,14 +243,18 @@ async function executePipelineRun(
       if (onlySkuSet) {
         return onlySkuSet.has(r.sku.toLowerCase());
       }
-      return r.automationStatus === 'Upload' || r.automationStatus === 'Price Update';
+      return (
+        r.automationStatus === 'Upload' ||
+        r.automationStatus === 'Image Upload' ||
+        r.automationStatus === 'Price Update'
+      );
     });
 
     run.summary.eligibleForUpload = eligibleRows.length;
     log(
       'scan',
       'info',
-      `Found ${eligibleRows.length} SKU(s) queued (${eligibleRows.filter((r) => r.automationStatus === 'Upload').length} Upload, ${eligibleRows.filter((r) => r.automationStatus === 'Price Update').length} Price Update) out of ${allRows.length} total rows.`
+      `Found ${eligibleRows.length} SKU(s) queued (${eligibleRows.filter((r) => r.automationStatus === 'Upload').length} Upload, ${eligibleRows.filter((r) => r.automationStatus === 'Image Upload').length} Image Upload, ${eligibleRows.filter((r) => r.automationStatus === 'Price Update').length} Price Update) out of ${allRows.length} total rows.`
     );
 
     updateProgress(
@@ -276,7 +281,10 @@ async function executePipelineRun(
     );
 
     const priceRows = eligibleRows.filter((r) => r.automationStatus === 'Price Update');
-    const uploadRows = eligibleRows.filter((r) => r.automationStatus !== 'Price Update');
+    const imageOnlyRows = eligibleRows.filter((r) => r.automationStatus === 'Image Upload');
+    const uploadRows = eligibleRows.filter(
+      (r) => r.automationStatus !== 'Price Update' && r.automationStatus !== 'Image Upload'
+    );
 
     // Group Upload rows by productGroupKey / handle so multi-variant products are created together!
     const uploadGroupsMap = new Map<string, MasterSheetRow[]>();
@@ -395,6 +403,157 @@ async function executePipelineRun(
         images: [],
         qaReport: priceQa,
         reason: priceQa.summaryReason,
+        durationMs: Date.now() - skuStart,
+      };
+      run.results.push(execResult);
+      if (finalStatus === 'GO live') liveSuccessResults.push(execResult);
+      stateStore.updatePipelineRun(run);
+    }
+
+    // ------------------------------------------------------------------------
+    // FAST-TRACK BRANCH: "Image Upload" (Uploads ONLY Images + custom.gallery, NO content overwrite)
+    // ------------------------------------------------------------------------
+    for (let iIdx = 0; iIdx < imageOnlyRows.length; iIdx++) {
+      const row = imageOnlyRows[iIdx];
+      const skuIdx = processedCounter++;
+      const skuStart = Date.now();
+      const skipProcessing = Boolean(options?.skipImageProcessing);
+
+      updateProgress(
+        'image_automation',
+        `Image Upload (${skuIdx + 1}/${eligibleRows.length}): Fetching Drive images for ${row.sku}`,
+        skuIdx,
+        eligibleRows.length,
+        0.25,
+        row
+      );
+      log(
+        'image_automation',
+        'info',
+        `[Image Upload Only] Uploading ONLY Drive images for existing SKU ${row.sku} (skipping content/title/metafield overwrite)...`,
+        row.sku
+      );
+
+      let processedImages: ProcessedImageResult[] = [];
+      if (row.imageSources.length > 0) {
+        processedImages = await processProductImages({
+          row,
+          normalizedTitle: row.title,
+          normalizedHandle: row.handle || row.sku.toLowerCase(),
+          config: imageConfig,
+          skipImageProcessing: skipProcessing,
+        });
+        run.summary.imagesProcessed += processedImages.filter((i) => i.status === 'processed').length;
+        run.summary.imagesFailed += processedImages.filter((i) => i.status === 'failed').length;
+      }
+
+      updateProgress(
+        'shopify_push',
+        `Image Upload (${skuIdx + 1}/${eligibleRows.length}): Attaching images to Shopify product for ${row.sku}`,
+        skuIdx,
+        eligibleRows.length,
+        0.55,
+        row
+      );
+
+      let updatedProduct: ShopifyProductRecord | null = null;
+      let imgUploadErr: string | undefined;
+      try {
+        updatedProduct = await uploadImagesOnlyToExistingShopifyProduct({
+          row,
+          processedImages,
+        });
+      } catch (err) {
+        imgUploadErr = err instanceof Error ? err.message : 'Image upload failed';
+        log('shopify_draft_push', 'error', `Image-only upload failed: ${imgUploadErr}`, row.sku);
+      }
+
+      const currentCatalog = await listShopifyProducts();
+      const qaReport = await runAutomatedQA({
+        runId,
+        sheetRow: row,
+        shopifyProduct: updatedProduct,
+        processedImages,
+        allCatalogProducts: currentCatalog,
+        qaConfig,
+        uploadError: imgUploadErr,
+      });
+
+      let finalStatus: SKUExecutionResult['finalStatus'] = 'Not to take';
+      let finalProductStatus: SKUExecutionResult['productStatus'] =
+        updatedProduct?.status === 'ACTIVE' ? 'Active' : updatedProduct ? 'Draft' : row.productStatus;
+      let finalUrl =
+        updatedProduct?.onlineStoreUrl || updatedProduct?.onlineStorePreviewUrl || row.productUrl;
+
+      if (qaReport.passed && updatedProduct) {
+        try {
+          const liveProduct = await activateAndPublishShopifyProduct(updatedProduct.id);
+          finalStatus = 'GO live';
+          finalProductStatus = 'Active';
+          finalUrl =
+            liveProduct.onlineStoreUrl || liveProduct.onlineStorePreviewUrl || finalUrl;
+          qaReport.liveUrl = finalUrl;
+          run.summary.qaPassedAndWentLive += 1;
+
+          await updateMasterSheetControlColumns(row.brandId, row.rowNumber, {
+            automationStatus: 'GO live',
+            productStatus: 'Active',
+            productUrl: finalUrl,
+            reason: '',
+            shopifyProductId: liveProduct.id,
+          });
+          log(
+            'go_live',
+            'success',
+            `[Image Upload QA PASSED] ${row.sku} images attached & published LIVE: ${finalUrl}`,
+            row.sku
+          );
+        } catch (pubErr) {
+          const pubMsg = pubErr instanceof Error ? pubErr.message : 'Publish failed';
+          qaReport.passed = false;
+          qaReport.decision = 'Not to take';
+          qaReport.summaryReason = `1) [SHOPIFY_PUBLISH_FAILED] Images uploaded, but publish failed: ${pubMsg}`;
+          await updateMasterSheetControlColumns(row.brandId, row.rowNumber, {
+            automationStatus: 'Not to take',
+            productStatus: 'Draft',
+            productUrl: finalUrl,
+            reason: qaReport.summaryReason,
+          });
+          run.summary.qaRejectedNotToTake += 1;
+          rejectedReports.push(qaReport);
+        }
+      } else {
+        await updateMasterSheetControlColumns(row.brandId, row.rowNumber, {
+          automationStatus: 'Not to take',
+          productStatus: updatedProduct ? 'Draft' : row.productStatus,
+          productUrl: finalUrl,
+          reason: qaReport.summaryReason,
+        });
+        run.summary.qaRejectedNotToTake += 1;
+        rejectedReports.push(qaReport);
+        log(
+          'rejection_log',
+          'warn',
+          `[Image Upload QA BLOCKED] ${row.sku} → Not to take. Reason: ${qaReport.summaryReason}`,
+          row.sku
+        );
+      }
+
+      stateStore.addQAReport(qaReport);
+      const execResult: SKUExecutionResult = {
+        brandId: row.brandId,
+        brandName: row.brandName,
+        sku: row.sku,
+        rowNumber: row.rowNumber,
+        title: updatedProduct?.title || row.title,
+        initialStatus: row.automationStatus,
+        finalStatus,
+        productStatus: finalProductStatus,
+        shopifyProductId: updatedProduct?.id,
+        productUrl: finalUrl,
+        images: processedImages,
+        qaReport,
+        reason: finalStatus === 'GO live' ? '' : qaReport.summaryReason,
         durationMs: Date.now() - skuStart,
       };
       run.results.push(execResult);
