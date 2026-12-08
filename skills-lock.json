@@ -1,0 +1,109 @@
+{
+  "skills": {
+    "create-verification-skill": {
+      "commit": "691e25858516d00395fa70fd601a57e72fe09fb1",
+      "computedHash": "8922d9f88a8376171d1c267f9a5e39e8e02e645f73db2a47d634d1502e53807b",
+      "installMode": "copy",
+      "skillPath": "skills/create-verification-skill/SKILL.md",
+      "source": "backnotprop/pstack",
+      "sourceType": "github"
+    },
+    "maintain-verification-skill": {
+      "commit": "691e25858516d00395fa70fd601a57e72fe09fb1",
+      "computedHash": "da23f8f80fb3730279fcc332fd9c30327f28889ee7bc71391b9dcaccf77f04bd",
+      "installMode": "copy",
+      "skillPath": "skills/maintain-verification-skill/SKILL.md",
+      "source": "backnotprop/pstack",
+      "sourceType": "github"
+    },
+    "reproduce-and-fix-issues": {
+      "commit": "691e25858516d00395fa70fd601a57e72fe09fb1",
+      "computedHash": "d4970463fa61cf205d5d632c91bbad9d9cf5a874e646696146ed1a0eef178acc",
+      "installMode": "copy",
+      "skillPath": "automations/benny/skills/reproduce-and-fix-issues/SKILL.md",
+      "source": "backnotprop/pstack",
+      "sourceType": "github"
+    },
+    "setup-benny": {
+      "commit": "691e25858516d00395fa70fd601a57e72fe09fb1",
+      "computedHash": "69166e004fd52272df782ced51aefba12d635ad9b3b11ef26dc3af20e64e9a9e",
+      "installMode": "copy",
+      "skillPath": "automations/benny/skills/setup-benny/SKILL.md",
+      "source": "backnotprop/pstack",
+      "sourceType": "github"
+    },
+    "statechart": {
+      "commit": "691e25858516d00395fa70fd601a57e72fe09fb1",
+      "computedHash": "4bcea6bcb38ec836b07eed1bac7b60da8641325d9f97840883f0bf7697b49233",
+      "installMode": "copy",
+      "skillPath": "skills/statechart/SKILL.md",
+      "source": "backnotprop/pstack",
+      "sourceType": "github"
+    },
+    "swarm": {
+      "commit": "691e25858516d00395fa70fd601a57e72fe09fb1",
+      "computedHash": "048d35b41053860ba73ad6e28349c3d4ed488d118f1e2f5c42d5795b98e09dc5",
+      "installMode": "copy",
+      "skillPath": "skills/swarm/SKILL.md",
+      "source": "backnotprop/pstack",
+      "sourceType": "github"
+    },
+    "tdd": {
+      "commit": "691e25858516d00395fa70fd601a57e72fe09fb1",
+      "computedHash": "83c8ff243380c44fc9556548553a4d87ab49af28e5eb1463a7c0d5aec24f3d04",
+      "installMode": "copy",
+      "skillPath": "skills/tdd/SKILL.md",
+      "source": "backnotprop/pstack",
+      "sourceType": "github"
+    },
+    "teach": {
+      "commit": "691e25858516d00395fa70fd601a57e72fe09fb1",
+      "computedHash": "1e6a792c0b5792eb8f0479bc3e7f78d93744c8952eb1f1d9433ea73ce2175a9e",
+      "installMode": "copy",
+      "skillPath": "skills/teach/SKILL.md",
+      "source": "backnotprop/pstack",
+      "sourceType": "github"
+    },
+    "technical-writing": {
+      "commit": "691e25858516d00395fa70fd601a57e72fe09fb1",
+      "computedHash": "ebeec7ee6cb38d76fa458ebbb22920e8e1119b163432370bf7c7cd74006c5495",
+      "installMode": "copy",
+      "skillPath": "skills/technical-writing/SKILL.md",
+      "source": "backnotprop/pstack",
+      "sourceType": "github"
+    },
+    "triage-issue-reports": {
+      "commit": "691e25858516d00395fa70fd601a57e72fe09fb1",
+      "computedHash": "2bab7f7ba9b863921ea52f50482c57638bdc21ad44972db3dfd33ba8a02da0ba",
+      "installMode": "copy",
+      "skillPath": "automations/benny/skills/triage-issue-reports/SKILL.md",
+      "source": "backnotprop/pstack",
+      "sourceType": "github"
+    },
+    "typescript-best-practices": {
+      "commit": "691e25858516d00395fa70fd601a57e72fe09fb1",
+      "computedHash": "564c9de7156671d091801311af1bff19dabdcac091d1b159a1a82b8f2f5712d6",
+      "installMode": "copy",
+      "skillPath": "skills/typescript-best-practices/SKILL.md",
+      "source": "backnotprop/pstack",
+      "sourceType": "github"
+    },
+    "unslop": {
+      "commit": "691e25858516d00395fa70fd601a57e72fe09fb1",
+      "computedHash": "16b4c6af803d25028b40af775bc42a1c9ce85c741c7d117054c781f8e40d6f47",
+      "installMode": "copy",
+      "skillPath": "skills/unslop/SKILL.md",
+      "source": "backnotprop/pstack",
+      "sourceType": "github"
+    },
+    "why": {
+      "commit": "691e25858516d00395fa70fd601a57e72fe09fb1",
+      "computedHash": "74808a284f2e6116721fb43aeb99ab61179291c517f07fb3282107c5be0591c5",
+      "installMode": "copy",
+      "skillPath": "skills/why/SKILL.md",
+      "source": "backnotprop/pstack",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

@@ -2,6 +2,10 @@ import fs from 'fs';
 import path from 'path';
 import sharp from 'sharp';
 import { google } from 'googleapis';
+
+// Keep libvips memory and thread usage bounded on low-end devices.
+sharp.cache(false);
+sharp.concurrency(Math.max(1, Number(process.env.SHARP_CONCURRENCY) || 1));
 import { env } from '../config/env.js';
 import { stateStore } from '../store/stateStore.js';
 import {
@@ -563,10 +567,10 @@ export async function processProductImages(params: {
         });
       }
 
-      const processedBuffer = await pipeline.toBuffer();
+      const { data: processedBuffer, info: processedMeta } = await pipeline.toBuffer({
+        resolveWithObject: true,
+      });
       fs.writeFileSync(localPath, processedBuffer);
-
-      const processedMeta = await sharp(processedBuffer).metadata();
       const processedBytes = processedBuffer.length;
       const compressionRatio =
         originalBytes > 0

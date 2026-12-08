@@ -12,6 +12,7 @@
     "build:client": "vite build --config client/vite.config.ts",
     "build:server": "tsc -p server/tsconfig.json",
     "start": "node dist/server/index.js",
+    "run:once": "tsx server/src/scripts/runOnce.ts",
     "test:pipeline": "tsx server/src/scripts/testPipeline.ts"
   },
   "dependencies": {

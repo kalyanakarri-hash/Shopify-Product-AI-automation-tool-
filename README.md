@@ -1,5 +1,7 @@
 # Shopify AI Bulk Product Upload Automation & Self-Hosted Export Portal
 
+## System Overview
+
 An end-to-end AI catalog operations platform implementing and upgrading the **Shopify Bulk Product Upload Automation & Export Portal** blueprint with:
 
 1. **Automated Image Processing Pipeline (Point 3 Upgrade)** — Pulls raw images directly from **Google Drive**, **Microsoft OneDrive / SharePoint**, or direct URLs; validates resolution; standardizes aspect ratio to **1600×1600 (1:1)**; compresses to **WebP/JPEG** via `sharp`; auto-generates **SKU-based SEO filenames** and **Claude AI SEO Alt Text**; and uploads media directly to Shopify via Staged Uploads before/during Draft push.
@@ -96,3 +98,30 @@ The compiled Express server serves both `/api/*` and the built React frontend fr
 ```bash
 npm run test:pipeline
 ```
+
+---
+
+## Subdirectories & System Boundaries
+
+- `api`: [./api/README.md](./api/README.md) - Thin Vercel serverless entry point re-exporting the default Express `app` from `../server/src/index.js`.
+- `client`: [./client/README.md](./client/README.md) - Vite + React + TypeScript + Tailwind CSS frontend portal (`../dist/client` build output, proxying `/api` and `/processed-images` to `http://localhost:3001` in dev).
+- `server`: [./server/README.md](./server/README.md) - Backend TypeScript package (`../dist/server` build output) hosting Express routes, pipeline/QA/image/Shopify/Claude/Sheets/export services, JSON state persistence, and CLI verification.
+
+## Global Invariants
+
+- **Strict Unicommerce Inventory Boundary**: `FORBIDDEN_INVENTORY_HEADERS` in `server/src/services/sheetsService.ts` rejects inventory/stock columns, `getIntegrationReadiness()` and `/api/system/*` hardcode `shopify.inventoryWriteBlocked: true`, `client/src/components/MasterSheetView.tsx` omits stock/inventory fields on new rows, and Shopify mutations never modify inventory quantities.
+- **Single-Run Pipeline Lock & QA Gate**: `server/src/services/pipelineService.ts` enforces a single-run `isPipelineRunning` concurrency lock; `Upload` rows are grouped by `brandId` + `productGroupKey`/`handle`/`sku` and published to Online Store only when `runAutomatedQA` returns `decision === 'GO live'` (`blockers.length === 0`).
+- **Role-Based Access & Self-Modification Guards**: Client (`client/src/App.tsx`, `AdminAuditView.tsx`, `MasterSheetView.tsx`, `PipelineDashboard.tsx`, `SettingsView.tsx`) and server (`server/src/services/authService.ts`, `server/src/routes/api.ts`) enforce role checks (`admin`, `ops`, `developer`, `viewer`), prevent admins from disabling/demoting themselves, and require `brands.length > 1` before brand deletion.
+- **State Persistence & Re-Import Guard**: `server/src/store/stateStore.ts` persists `RuntimeState` to `path.join(env.runtimeDir, 'state.json')` (under `/tmp/shopify-product-automation` on Vercel or `data/runtime` locally) and preserves `'GO live'`/`'Active'` rows on re-import unless incoming status is `Upload`, `Price Update`, or `Not to take`.
+
+## Global Side Effects
+
+- **Disk I/O**: Reads `.env` and `data/shopify-reference/*.csv`; creates `env.runtimeDir` and `env.processedImagesDir`; persists `state.json` on mutations; writes processed WebP/JPEG images and production build outputs (`dist/client`, `dist/server`).
+- **External Integrations**: Issues outbound HTTP/GraphQL/API requests to Shopify Admin API, Google Sheets & Drive APIs, Microsoft Graph API, Anthropic Claude API/CLI, Slack webhooks, and preview URLs.
+- **Background & Browser State**: Runs `node-cron` auto-poll schedules when `!process.env.VERCEL`, polls `/api/pipeline/runs/:id` every `650ms` in the browser while running, and stores `shopify_automation_token` in `localStorage`.
+
+## System Verification
+
+- Run: `npm run build`
+- Run: `npm run test:pipeline`
+

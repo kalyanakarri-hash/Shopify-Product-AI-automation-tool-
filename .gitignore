@@ -7,3 +7,5 @@ data/processed-images/
 .DS_Store
 
 .vercel
+.claude
+.opencode

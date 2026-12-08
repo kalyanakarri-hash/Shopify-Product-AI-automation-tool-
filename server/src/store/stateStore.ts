@@ -772,7 +772,9 @@ class StateStore {
       state.masterSheet.length > 200
         ? JSON.stringify(state)
         : JSON.stringify(state, null, 2);
-    fs.writeFileSync(STATE_FILE, json, 'utf-8');
+    const tmpFile = `${STATE_FILE}.tmp`;
+    fs.writeFileSync(tmpFile, json, 'utf-8');
+    fs.renameSync(tmpFile, STATE_FILE);
   }
 
   getState(): RuntimeState {
@@ -1086,7 +1088,7 @@ class StateStore {
     return this.state.pipelineRuns;
   }
 
-  addQAReport(report: QAReport) {
+  addQAReport(report: QAReport, persistNow = true) {
     const idx = this.state.qaReports.findIndex(
       (r) => r.sku === report.sku && r.runId === report.runId
     );
@@ -1096,7 +1098,7 @@ class StateStore {
       this.state.qaReports.unshift(report);
     }
     this.state.qaReports = this.state.qaReports.slice(0, 300);
-    this.persist();
+    if (persistNow) this.persist();
   }
 
   getQAReports(): QAReport[] {

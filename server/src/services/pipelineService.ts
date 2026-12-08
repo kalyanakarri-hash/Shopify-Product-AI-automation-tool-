@@ -1,4 +1,5 @@
 import { v4 as uuid } from 'uuid';
+import fs from 'fs';
 import { env } from '../config/env.js';
 import { stateStore } from '../store/stateStore.js';
 import {
@@ -135,6 +136,7 @@ export async function runAutomationPipeline(options?: {
   onlySkus?: string[];
   brandId?: string;
   skipImageProcessing?: boolean;
+  cleanupImages?: boolean;
 }): Promise<PipelineRunRecord> {
   if (isPipelineRunning) {
     throw new Error('An automation pipeline run is already in progress. Please wait for it to finish.');
@@ -177,6 +179,7 @@ async function executePipelineRun(
     onlySkus?: string[];
     brandId?: string;
     skipImageProcessing?: boolean;
+    cleanupImages?: boolean;
   }
 ): Promise<PipelineRunRecord> {
   const runId = run.id;
@@ -223,7 +226,6 @@ async function executePipelineRun(
       totalSkus,
       stepStates: buildStepStatesForActive(step),
     };
-    stateStore.updatePipelineRun(run);
   };
 
   try {
@@ -266,6 +268,15 @@ async function executePipelineRun(
     );
 
     const existingCatalog = await listShopifyProducts();
+    const upsertCatalogProduct = (product: ShopifyProductRecord | null) => {
+      if (!product) return;
+      const idx = existingCatalog.findIndex((p) => p.id === product.id);
+      if (idx >= 0) {
+        existingCatalog[idx] = product;
+      } else {
+        existingCatalog.unshift(product);
+      }
+    };
     const imageConfig = stateStore.getImageConfig();
     const qaConfig = stateStore.getQAConfig();
 
@@ -388,7 +399,7 @@ async function executePipelineRun(
         );
       }
 
-      stateStore.addQAReport(priceQa);
+      stateStore.addQAReport(priceQa, false);
       const execResult: SKUExecutionResult = {
         brandId: row.brandId,
         brandName: row.brandName,
@@ -468,13 +479,13 @@ async function executePipelineRun(
         log('shopify_draft_push', 'error', `Image-only upload failed: ${imgUploadErr}`, row.sku);
       }
 
-      const currentCatalog = await listShopifyProducts();
+      upsertCatalogProduct(updatedProduct);
       const qaReport = await runAutomatedQA({
         runId,
         sheetRow: row,
         shopifyProduct: updatedProduct,
         processedImages,
-        allCatalogProducts: currentCatalog,
+        allCatalogProducts: existingCatalog,
         qaConfig,
         uploadError: imgUploadErr,
       });
@@ -539,7 +550,12 @@ async function executePipelineRun(
         );
       }
 
-      stateStore.addQAReport(qaReport);
+      stateStore.addQAReport(qaReport, false);
+      if (options?.cleanupImages || process.env.CLEANUP_PROCESSED_IMAGES === 'true') {
+        for (const img of processedImages) {
+          if (img.localPath) fs.rmSync(img.localPath, { force: true });
+        }
+      }
       const execResult: SKUExecutionResult = {
         brandId: row.brandId,
         brandName: row.brandName,
@@ -704,7 +720,7 @@ async function executePipelineRun(
         primaryRow
       );
 
-      const currentCatalog = await listShopifyProducts();
+      upsertCatalogProduct(fetchedForQA);
       const groupQaReports: QAReport[] = [];
       for (const row of groupRows) {
         const qaReport = await runAutomatedQA({
@@ -712,7 +728,7 @@ async function executePipelineRun(
           sheetRow: row,
           shopifyProduct: fetchedForQA,
           processedImages: processedImagesBySku.get(row.sku) || [],
-          allCatalogProducts: currentCatalog,
+          allCatalogProducts: existingCatalog,
           qaConfig,
           uploadError,
         });
@@ -813,7 +829,12 @@ async function executePipelineRun(
       for (let i = 0; i < groupRows.length; i++) {
         const row = groupRows[i];
         const qaReport = groupQaReports[i];
-        stateStore.addQAReport(qaReport);
+        stateStore.addQAReport(qaReport, false);
+        if (options?.cleanupImages || process.env.CLEANUP_PROCESSED_IMAGES === 'true') {
+          for (const img of processedImagesBySku.get(row.sku) || []) {
+            if (img.localPath) fs.rmSync(img.localPath, { force: true });
+          }
+        }
         const execResult: SKUExecutionResult = {
           brandId: row.brandId,
           brandName: row.brandName,

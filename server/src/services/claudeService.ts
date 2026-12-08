@@ -393,7 +393,7 @@ export async function generateImageAltTextWithClaude(params: {
     .replace(/\s+/g, ' ')
     .slice(0, 125);
 
-  if (!getClaudeRuntimeStatus().configured) return fallback;
+  if (process.env.AI_ALT_TEXT !== 'true' || !getClaudeRuntimeStatus().configured) return fallback;
 
   try {
     const result = await callClaudeText(
@@ -454,7 +454,7 @@ export async function runClaudeQAAudit(params: {
           ...deterministicFindings,
         ].join(' | ')}`;
 
-  if (!getClaudeRuntimeStatus().configured) {
+  if (failedBlockers.length > 0 || deterministicFindings.length > 0 || !getClaudeRuntimeStatus().configured) {
     return {
       aiPassed: deterministicFindings.length === 0,
       aiFindings: deterministicFindings,
