@@ -9,3 +9,7 @@ data/processed-images/
 .vercel
 .claude
 .opencode
+# Client sheets are confidential downloads; keep only the folder
+data/client-sheets/*
+!data/client-sheets/.gitkeep
+exports/master-sync/
