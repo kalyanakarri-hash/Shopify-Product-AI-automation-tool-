@@ -31,6 +31,7 @@ const MASTER_HEADERS = [
   'Number of Pockets','Side Pockets','Number of External Pockets','Number of Wheels','Locking Mechanism','Warranty Type',
   'Warranty Duration','Country of Origin','Gender','AgeGroup','Year','Pattern','Source File','Source Tab','Automation Status',
   'Raw Image Links (Drive / OneDrive)','Reason','Product URL','Product Status','Shopify Product ID','Last Updated',
+  'Selling Price','D2C Image Link (Client)',
 ];
 const CONTROL = new Set(['Automation Status','Raw Image Links (Drive / OneDrive)','Reason','Product URL','Product Status','Shopify Product ID']);
 
@@ -52,6 +53,15 @@ const ALIASES: Record<string, string[]> = {
   'Key Features 3': ['key features 3', 'bullet point 3'],
   'Key Features 4': ['key features 4', 'bullet point 4'],
   'Key Features 5': ['key features 5', 'bullet point 5'],
+  'Monobrand Category': ['monobrand category', 'category'],
+  'Monobrand Sub Category': ['monobrand sub category', 'sub category'],
+  'Collections': ['collections', 'collections (travel story collection [new]'],
+  'Consumer Discount': ['consumer discount', 'discount'],
+  'Nickname for PLP': ['nickname for plp', 'short product name'],
+  'Range Descriptor': ['range descriptor', 'size'],
+  'Capacity (Ltr)': ['capacity (ltr)', 'capacity'],
+  'Selling Price': ['selling price'],
+  'D2C Image Link (Client)': ['d2c (webp)', 'd2c image link (client)'],
 };
 
 /** One entry per client. Add a brand or tab here; nothing else changes. */
@@ -80,6 +90,13 @@ function cellText(v: ExcelJS.CellValue): string {
   return String(v).trim();
 }
 
+/** The D2C cell shows the SKU as text; the real SharePoint/Drive link is the cell's hyperlink. */
+function linkText(v: ExcelJS.CellValue): string {
+  const h = v && typeof v === 'object' && 'hyperlink' in v ? String((v as { hyperlink?: string }).hyperlink ?? '') : '';
+  if (!h) return cellText(v);
+  return h.startsWith('http') ? h : h.replace(/^(\.\.\/)+/, 'https://vipbags1-my.sharepoint.com/');
+}
+
 const num = (s: string) => (s !== '' && !Number.isNaN(Number(s.replace(/,/g, ''))) ? Number(s.replace(/,/g, '')) : NaN);
 
 async function readTab(file: string, tab: string, headerRow: number) {
@@ -92,7 +109,10 @@ async function readTab(file: string, tab: string, headerRow: number) {
   ws.eachRow((r, n) => {
     if (n <= headerRow) return;
     const rec: Row = { __row: String(n) };
-    (r.values as ExcelJS.CellValue[]).forEach((v, i) => { if (hdr[i]) rec[hdr[i]] ??= cellText(v); });
+    (r.values as ExcelJS.CellValue[]).forEach((v, i) => {
+      if (!hdr[i]) return;
+      rec[hdr[i]] ??= hdr[i] === 'd2c (webp)' ? linkText(v) : cellText(v);
+    });
     if (Object.entries(rec).some(([k, v]) => k !== '__row' && v)) rows.push(rec);
   });
   return { hdr, rows };
@@ -108,6 +128,10 @@ function toMaster(rec: Row, brand: string, file: string, tab: string): Row {
     const n = num(out[c]);
     if (!Number.isNaN(n)) out[c] = String(Math.round(n * 100) / 100);
   }
+  const sp = num(out['Selling Price']);
+  if (!Number.isNaN(sp)) out['Selling Price'] = String(Math.round(sp * 100) / 100);
+  const d = num(out['Consumer Discount']);
+  if (!Number.isNaN(d) && d > 0 && d <= 1) out['Consumer Discount'] = `${Math.round(d * 10000) / 100}%`;   // 0.7 -> 70%
   out['Brand'] = brand;
   out['Source File'] = path.basename(file);
   out['Source Tab'] = tab;

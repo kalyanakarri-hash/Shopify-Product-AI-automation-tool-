@@ -50,6 +50,31 @@ function getGoogleCredentialsJson(): Record<string, unknown> | null {
   return null;
 }
 
+/**
+ * Google allows 60 sheet reads per minute per user. A burst (for example many fast Price Updates
+ * while the screen refreshes) can hit that limit; wait for the minute to roll over and retry
+ * instead of stopping the whole run.
+ */
+async function withSheetsQuotaRetry<T>(call: () => Promise<T>, label: string): Promise<T> {
+  const waitsMs = [20_000, 40_000, 65_000];
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await call();
+    } catch (err) {
+      const e = err as { code?: number; status?: number; message?: string };
+      const isQuota =
+        e?.code === 429 || e?.status === 429 || /quota exceeded|rate limit/i.test(String(e?.message ?? ''));
+      if (!isQuota || attempt >= waitsMs.length) throw err;
+      console.warn(`[Sheets] ${label}: Google read/write limit hit, retrying in ${waitsMs[attempt] / 1000}s`);
+      await new Promise((r) => setTimeout(r, waitsMs[attempt]));
+    }
+  }
+}
+
+/** Header row per tab, so each status write-back does not re-read row 1 (columns rarely change). */
+const headerCache = new Map<string, { headers: string[]; at: number }>();
+const HEADER_TTL_MS = 10 * 60_000;
+
 function getSheetsClient() {
   const credentials = getGoogleCredentialsJson();
   if (!credentials) {
@@ -470,10 +495,10 @@ async function readSingleBrandGoogleSheet(brand: BrandSheetConfig): Promise<Mast
     : brand.sheetTabName;
   const range = `${safeTab}!A1:CZ`; // open-ended: read every row (Caprese alone is 2,700+)
 
-  const res = await sheets.spreadsheets.values.get({
-    spreadsheetId: brand.spreadsheetId,
-    range,
-  });
+  const res = await withSheetsQuotaRetry(
+    () => sheets.spreadsheets.values.get({ spreadsheetId: brand.spreadsheetId, range }),
+    `read ${brand.sheetTabName}`
+  );
 
   const allRows = (res.data.values || []) as string[][];
   if (allRows.length < 2) return [];
@@ -633,11 +658,19 @@ export async function updateMasterSheetControlColumns(
     ? `'${brand.sheetTabName.replace(/'/g, "''")}'`
     : brand.sheetTabName;
 
-  const headerRes = await sheets.spreadsheets.values.get({
-    spreadsheetId: brand.spreadsheetId,
-    range: `${safeTab}!1:1`,
-  });
-  const headers = (headerRes.data.values?.[0] || []).map((h) => String(h || '').trim().toLowerCase());
+  const cacheKey = `${brand.spreadsheetId}|${brand.sheetTabName}`;
+  const cached = headerCache.get(cacheKey);
+  let headers: string[];
+  if (cached && Date.now() - cached.at < HEADER_TTL_MS) {
+    headers = cached.headers;
+  } else {
+    const headerRes = await withSheetsQuotaRetry(
+      () => sheets.spreadsheets.values.get({ spreadsheetId: brand.spreadsheetId, range: `${safeTab}!1:1` }),
+      `header ${brand.sheetTabName}`
+    );
+    headers = (headerRes.data.values?.[0] || []).map((h) => String(h || '').trim().toLowerCase());
+    headerCache.set(cacheKey, { headers, at: Date.now() });
+  }
 
   const updates: Array<{ range: string; values: string[][] }> = [];
   const pushUpdate = (headerNames: string[], value: string | undefined) => {
@@ -662,13 +695,17 @@ export async function updateMasterSheetControlColumns(
   pushUpdate(['shopify product id'], patch.shopifyProductId);
 
   if (updates.length > 0) {
-    await sheets.spreadsheets.values.batchUpdate({
-      spreadsheetId: brand.spreadsheetId,
-      requestBody: {
-        valueInputOption: 'USER_ENTERED',
-        data: updates,
-      },
-    });
+    await withSheetsQuotaRetry(
+      () =>
+        sheets.spreadsheets.values.batchUpdate({
+          spreadsheetId: brand.spreadsheetId,
+          requestBody: {
+            valueInputOption: 'USER_ENTERED',
+            data: updates,
+          },
+        }),
+      `write row ${rowNumber} ${brand.sheetTabName}`
+    );
   }
 }
 

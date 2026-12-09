@@ -103,13 +103,17 @@ export default function App() {
     if (!activeRun || activeRun.status !== 'running') return;
     let cancelled = false;
     let lastCompletedSkus = activeRun.results.length;
+    // Re-reading the sheet reads every brand tab from Google (60 reads/min limit), so during a
+    // run refresh the rows at most every 20s, not after every SKU.
+    let lastSheetRefresh = 0;
     const timer = setInterval(async () => {
       try {
         const res = await apiFetch<{ run: PipelineRunRecord }>(`/api/pipeline/runs/${activeRun.id}`);
         if (cancelled) return;
         setActiveRun(res.run);
-        if (res.run.results.length > lastCompletedSkus) {
+        if (res.run.results.length > lastCompletedSkus && Date.now() - lastSheetRefresh > 20_000) {
           lastCompletedSkus = res.run.results.length;
+          lastSheetRefresh = Date.now();
           // Refresh sheet rows live as each SKU finishes (Draft -> GO live / Not to take)
           apiFetch<{ rows: MasterSheetRow[] }>('/api/sheet')
             .then((s) => {

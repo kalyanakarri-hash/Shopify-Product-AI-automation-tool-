@@ -77,4 +77,15 @@ Image links are in the `D2C (WebP)` column of the 9th Dec client sheet / Betty f
       for **Draft** products it sets price/MRP from the sheet and fills an empty description.
 - [ ] **AI check on multi-colour products:** the AI quality gate was shown the wrong colour
       variant for Texas Cherry Red (false "SKU/variant mismatch").
-- [ ] **Price Update on Draft products:** marks the row `GO live` without activating the product.
+- [x] **Price Update on Draft products:** a Draft now keeps its row note and is marked `Not to take`
+      with "price updated; still Draft", never `GO live` (the product is not activated).
+- [x] **Google read limit (60/min):** a run of fast Price Updates stopped with "Quota exceeded". Fixed: sheet
+      calls wait and retry, the header row is cached, and the screen re-reads the sheet at most every 20s.
+- [ ] **Cut-off URL handle:** the handle is cut at 48 characters mid-word (Betty:
+      `...-crossbody-bag-with-adju`). Cut at a word boundary, or use a short store-style handle.
+- [ ] **AI check on gift sets:** it reads "Scarf Large ... Medium" as two sizes (Betty). Tell it a
+      gift set can list a different size per item.
+- [ ] **Draft description that is wrong, not empty:** the tool only fills an empty description, so
+      a wrong one (Indiana "Medium Black") must be pasted by hand. Decided 9 Dec: keep manual for now.
+- [ ] **Open items 9 Dec:** Betty (fix handle + pocket value in Shopify, then Image Upload),
+      Indiana (paste description, then Image Upload), Alison (no images; report to Caprese at the end).

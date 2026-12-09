@@ -367,7 +367,20 @@ async function executePipelineRun(
       const finalUrl =
         updatedProduct?.onlineStoreUrl || updatedProduct?.onlineStorePreviewUrl || row.productUrl;
 
-      if (priceQa.passed && updatedProduct) {
+      if (priceQa.passed && updatedProduct && updatedProduct.status !== 'ACTIVE') {
+        // Price Update never activates a product. A Draft keeps its row note (e.g. "Kept in Draft
+        // (client request)") and is not marked GO live, so nobody reads it as live.
+        finalStatus = 'Not to take';
+        run.summary.priceUpdatesCompleted += 1;
+        const draftNote = `Price updated to ${Number(row.price).toFixed(2)} (MRP ${row.compareAtPrice ?? '—'}); product is still Draft, not activated.`;
+        await updateMasterSheetControlColumns(row.brandId, row.rowNumber, {
+          automationStatus: 'Not to take',
+          productStatus: 'Draft',
+          reason: [row.reason?.trim(), draftNote].filter(Boolean).join(' | '),
+          shopifyProductId: updatedProduct.id,
+        });
+        log('go_live', 'success', `[Price Update] ${row.sku} (Draft) ${draftNote}`, row.sku);
+      } else if (priceQa.passed && updatedProduct) {
         finalStatus = 'GO live';
         run.summary.priceUpdatesCompleted += 1;
         run.summary.qaPassedAndWentLive += 1;
