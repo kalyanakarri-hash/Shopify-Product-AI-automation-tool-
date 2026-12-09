@@ -31,6 +31,32 @@ function tokenOverlapRatio(source: string, target: string): number {
 }
 
 /**
+ * Title check shared by QA and the Draft sync. The normalizer deliberately shortens long
+ * marketplace titles to the store style ("Caprese Charlot Sling Medium") and may add the
+ * row's colour ("... Blush ..."). A Shopify title is aligned if >=75% of the sheet title's
+ * words are in it, or every word of it comes from the sheet title or the row's colour with
+ * >=3 non-colour words (so a bare "Caprese Blush" does not pass).
+ */
+export function compareTitleWithSheet(
+  sheetRow: Pick<MasterSheetRow, 'title' | 'colour' | 'option1Value'>,
+  shopifyTitle: string
+): { overlap: number; shopifyWordCount: number; matches: boolean } {
+  const overlap = tokenOverlapRatio(sheetRow.title, shopifyTitle);
+  const shopifyTitleWords = new Set(tokenize(shopifyTitle));
+  const sheetTitleWords = new Set(tokenize(sheetRow.title));
+  const colourWords = new Set(tokenize(`${sheetRow.colour || ''} ${sheetRow.option1Value || ''}`));
+  const nonColourWords = [...shopifyTitleWords].filter((w) => !colourWords.has(w));
+  const isShortenedFromSheet =
+    nonColourWords.length >= 3 &&
+    [...shopifyTitleWords].every((w) => sheetTitleWords.has(w) || colourWords.has(w));
+  return {
+    overlap,
+    shopifyWordCount: shopifyTitleWords.size,
+    matches: overlap >= 0.75 || isShortenedFromSheet,
+  };
+}
+
+/**
  * Automated AI QA & Verification Engine (Replaces Manual QA completely):
  * Runs immediately after Shopify Draft upload & Product URL generation.
  * Compares ALL product content, pricing, images, preview URL, compliance,
@@ -46,6 +72,8 @@ export async function runAutomatedQA(params: {
   allCatalogProducts: ShopifyProductRecord[];
   qaConfig: QAConfig;
   uploadError?: string;
+  /** Image Upload re-run: the SKU's images were already on Shopify, so none were re-downloaded. */
+  imagesAlreadyAttached?: boolean;
 }): Promise<QAReport> {
   const {
     runId,
@@ -55,6 +83,7 @@ export async function runAutomatedQA(params: {
     allCatalogProducts,
     qaConfig,
     uploadError,
+    imagesAlreadyAttached = false,
   } = params;
 
   const checks: QACheckItem[] = [];
@@ -179,9 +208,10 @@ export async function runAutomatedQA(params: {
       });
     }
 
-    const enoughImages =
-      readyLocalImages.length >= qaConfig.minImagesRequired &&
-      (!shopifyProduct || shopifyReadyImages.length >= qaConfig.minImagesRequired);
+    const enoughImages = imagesAlreadyAttached
+      ? shopifyReadyImages.length >= qaConfig.minImagesRequired
+      : readyLocalImages.length >= qaConfig.minImagesRequired &&
+        (!shopifyProduct || shopifyReadyImages.length >= qaConfig.minImagesRequired);
 
     checks.push({
       code: 'IMG_COUNT_AND_READY',
@@ -327,14 +357,11 @@ export async function runAutomatedQA(params: {
     // --------------------------------------------------------------------------
     // 4. All Content Comparison (Master Sheet vs Shopify)
     // --------------------------------------------------------------------------
-    const titleOverlap = tokenOverlapRatio(sheetRow.title, shopifyProduct.title);
-    // The normalizer deliberately shortens long marketplace titles to the store style
-    // ("Caprese Charlot Sling Medium"). That is aligned if every word of the Shopify
-    // title comes from the sheet title; >=3 words stops a bare "Caprese" from passing.
-    const shopifyTitleWords = new Set(tokenize(shopifyProduct.title));
-    const isShortenedFromSheet =
-      shopifyTitleWords.size >= 3 && tokenOverlapRatio(shopifyProduct.title, sheetRow.title) === 1;
-    const titleMatches = titleOverlap >= 0.75 || isShortenedFromSheet;
+    const {
+      overlap: titleOverlap,
+      shopifyWordCount,
+      matches: titleMatches,
+    } = compareTitleWithSheet(sheetRow, shopifyProduct.title);
     checks.push({
       code: 'CONTENT_TITLE_DIFF',
       category: 'content',
@@ -346,7 +373,7 @@ export async function runAutomatedQA(params: {
       message: titleMatches
         ? titleOverlap >= 0.75
           ? `Shopify title aligns cleanly with Master Sheet (${Math.round(titleOverlap * 100)}% token match).`
-          : `Shopify title is a shortened form of the Master Sheet title (all ${shopifyTitleWords.size} words taken from the sheet).`
+          : `Shopify title is a shortened form of the Master Sheet title (all ${shopifyWordCount} words taken from the sheet title or colour).`
         : `Title mismatch (${Math.round(titleOverlap * 100)}% overlap): Sheet="${sheetRow.title}" vs Shopify="${shopifyProduct.title}".`,
       reasonCode: titleMatches ? undefined : 'CONTENT_TITLE_MISMATCH',
     });

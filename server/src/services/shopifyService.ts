@@ -2,6 +2,7 @@ import fs from 'fs';
 import { env } from '../config/env.js';
 import { stateStore } from '../store/stateStore.js';
 import { splitRowMetafields } from './vipSchemaService.js';
+import { compareTitleWithSheet } from './qaService.js';
 import {
   MasterSheetRow,
   NormalizedProductPayload,
@@ -1681,5 +1682,148 @@ export async function uploadImagesOnlyToExistingShopifyProduct(params: {
     throw new Error(`Product ${targetProductId} could not be fetched after Image Upload.`);
   }
   return fresh;
+}
+
+function galleryCountOf(metafields: Array<{ namespace: string; key: string; value: string }> | undefined): number {
+  const gallery = (metafields || []).find((m) => m.namespace === 'custom' && m.key === 'gallery');
+  if (!gallery?.value) return 0;
+  try {
+    const ids = JSON.parse(gallery.value);
+    return Array.isArray(ids) ? ids.length : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * How many images the row's SKU already has on Shopify, so "Image Upload" can be re-run
+ * without attaching the same Drive images twice. Counts the variant's custom.gallery; for a
+ * single-variant product without a gallery, the product's own images count as the SKU's.
+ * Returns 0 when the SKU is not on Shopify (the upload step then reports that).
+ */
+export async function getExistingSkuImageCount(row: MasterSheetRow): Promise<number> {
+  const creds = getActiveShopifyCreds();
+  let product: ShopifyProductRecord | null = null;
+
+  if (!creds.isLive) {
+    product =
+      stateStore
+        .getShopifyProducts()
+        .find((p) => p.variants.some((v) => v.sku.toLowerCase() === row.sku.toLowerCase())) || null;
+  } else {
+    const found = await shopifyGraphQL<{
+      productVariants: { edges: Array<{ node: { sku: string; product: { id: string } } }> };
+    }>(
+      `query findVariantBySku($query: String!) {
+        productVariants(first: 10, query: $query) { edges { node { sku product { id } } } }
+      }`,
+      { query: `sku:${row.sku}` }
+    );
+    const matched = found.productVariants.edges.find(
+      (e) => e.node.sku.toLowerCase() === row.sku.toLowerCase()
+    )?.node;
+    if (matched) product = await getShopifyProductById(matched.product.id);
+  }
+  if (!product) return 0;
+
+  const variant = product.variants.find((v) => v.sku.toLowerCase() === row.sku.toLowerCase());
+  const galleryCount = galleryCountOf(variant?.metafields);
+  if (galleryCount > 0) return galleryCount;
+  return product.variants.length === 1 ? product.images.length : 0;
+}
+
+function plainTextToDescriptionHtml(text: string): string {
+  const escape = (s: string) =>
+    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return text
+    .split(/\n\s*\n/)
+    .map((para) => para.trim())
+    .filter(Boolean)
+    .map((para) => `<p>${escape(para).replace(/\n/g, '<br>')}</p>`)
+    .join('\n');
+}
+
+/**
+ * Draft products take their price and title from the Master Sheet: while a product is still DRAFT,
+ * set the variant price/MRP to the sheet values, use the sheet title when the Shopify title
+ * no longer matches it, and fill an empty description from
+ * the sheet. Active products are never touched, and a description already on Shopify is
+ * kept. Returns a note per change made (empty when nothing changed).
+ */
+export async function syncDraftProductFromSheet(
+  row: MasterSheetRow,
+  product: ShopifyProductRecord
+): Promise<string[]> {
+  if (product.status !== 'DRAFT') return [];
+  const notes: string[] = [];
+
+  const variant = product.variants.find((v) => v.sku.toLowerCase() === row.sku.toLowerCase());
+  const sheetPrice = Number(row.price);
+  const sheetCompare =
+    row.compareAtPrice !== null && row.compareAtPrice !== undefined && row.compareAtPrice > 0
+      ? Number(row.compareAtPrice)
+      : null;
+  const sheetPriceValid =
+    Number.isFinite(sheetPrice) &&
+    sheetPrice > 0 &&
+    !row.rawPriceInvalidNote &&
+    (sheetCompare === null || sheetCompare >= sheetPrice);
+  const priceDiffers =
+    variant &&
+    (Math.abs(Number(variant.price) - sheetPrice) > 0.005 ||
+      (sheetCompare === null
+        ? Boolean(variant.compareAtPrice && Number(variant.compareAtPrice) > 0)
+        : Math.abs(Number(variant.compareAtPrice || 0) - sheetCompare) > 0.005));
+
+  if (variant && priceDiffers && sheetPriceValid) {
+    const oldPrice = Number(variant.price).toFixed(2);
+    await updateShopifyVariantPricingOnly(row);
+    notes.push(
+      `Draft price set from Master Sheet: ${oldPrice} → ${sheetPrice.toFixed(2)} (MRP ${sheetCompare?.toFixed(2) ?? 'none'}).`
+    );
+  }
+
+  const contentUpdate: { title?: string; descriptionHtml?: string } = {};
+
+  // A Draft whose title no longer matches the sheet takes the sheet's "Product Name for PDP".
+  const sheetTitle = row.title?.trim() || '';
+  if (sheetTitle && !compareTitleWithSheet(row, product.title).matches) {
+    contentUpdate.title = sheetTitle;
+    notes.push(`Draft title set from Master Sheet: "${product.title}" → "${sheetTitle}".`);
+  }
+
+  const shopifyDescText = product.descriptionHtml.replace(/<[^>]+>/g, ' ').trim();
+  const sheetDesc = row.description?.trim() || '';
+  if (!shopifyDescText && sheetDesc) {
+    contentUpdate.descriptionHtml = plainTextToDescriptionHtml(sheetDesc);
+    notes.push(`Empty Shopify description filled from Master Sheet (${sheetDesc.length} chars).`);
+  }
+
+  if (contentUpdate.title !== undefined || contentUpdate.descriptionHtml !== undefined) {
+    const creds = getActiveShopifyCreds();
+    if (!creds.isLive) {
+      const existing = stateStore.getShopifyProducts().find((p) => p.id === product.id);
+      if (existing) {
+        Object.assign(existing, contentUpdate, { updatedAt: new Date().toISOString() });
+        stateStore.upsertShopifyProduct(existing);
+      }
+    } else {
+      const res = await shopifyGraphQL<{
+        productUpdate: { userErrors: Array<{ field: string[]; message: string }> };
+      }>(
+        `mutation productUpdate($input: ProductInput!) {
+          productUpdate(input: $input) { product { id } userErrors { field message } }
+        }`,
+        { input: { id: product.id, ...contentUpdate } }
+      );
+      if (res.productUpdate.userErrors?.length) {
+        throw new Error(
+          `Title/description update rejected by Shopify: ${res.productUpdate.userErrors.map((e) => e.message).join('; ')}`
+        );
+      }
+    }
+  }
+
+  return notes;
 }
 

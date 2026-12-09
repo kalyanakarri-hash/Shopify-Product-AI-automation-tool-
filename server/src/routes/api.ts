@@ -831,7 +831,12 @@ router.patch(
 
     await updateMasterSheetControlColumns(brandId, rowNumber, {
       automationStatus,
-      reason: automationStatus === 'Upload' || automationStatus === 'Price Update' ? '' : reason,
+      reason:
+        automationStatus === 'Upload' ||
+        automationStatus === 'Image Upload' ||
+        automationStatus === 'Price Update'
+          ? ''
+          : reason,
     });
 
     const rows = stateStore.getMasterSheet();

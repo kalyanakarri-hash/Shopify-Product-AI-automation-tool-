@@ -52,11 +52,20 @@ export default function QAExceptionsView({
 
   const blockedRows = sheetRows.filter((r) => r.automationStatus === 'Not to take');
 
-  async function resetToUpload(brandId: string, rowNumber: number, sku: string) {
+  // A product already in Shopify must be re-checked with "Image Upload": "Upload" always
+  // creates a new Shopify product, so it would duplicate it.
+  function existsInShopify(report: QAReport): boolean {
+    const row = sheetRows.find((r) => r.brandId === report.brandId && r.rowNumber === report.rowNumber);
+    return Boolean(report.shopifyProductId || row?.shopifyProductId);
+  }
+
+  async function resetAndRerun(report: QAReport) {
+    const { brandId, rowNumber, sku } = report;
+    const automationStatus = existsInShopify(report) ? 'Image Upload' : 'Upload';
     try {
       await apiFetch(`/api/sheet/row/${brandId}/${rowNumber}/status`, {
         method: 'PATCH',
-        body: JSON.stringify({ automationStatus: 'Upload', reason: '' }),
+        body: JSON.stringify({ automationStatus, reason: '' }),
       });
       onRefresh();
       onRunSingleSku(sku);
@@ -196,13 +205,13 @@ export default function QAExceptionsView({
 
                 {!activeReport.passed && canEdit && (
                   <button
-                    onClick={() =>
-                      resetToUpload(activeReport.brandId, activeReport.rowNumber, activeReport.sku)
-                    }
+                    onClick={() => resetAndRerun(activeReport)}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer shrink-0"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
-                    Reset to Upload & Re-Run QA
+                    {existsInShopify(activeReport)
+                      ? 'Re-Check Existing Product & Re-Run QA'
+                      : 'Reset to Upload & Re-Run QA'}
                   </button>
                 )}
               </div>

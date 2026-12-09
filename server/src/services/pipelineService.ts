@@ -20,8 +20,10 @@ import { readMasterSheet, updateMasterSheetControlColumns } from './sheetsServic
 import {
   activateAndPublishShopifyProduct,
   createOrUpdateShopifyProductGroupDraft,
+  getExistingSkuImageCount,
   getShopifyProductById,
   listShopifyProducts,
+  syncDraftProductFromSheet,
   updateShopifyVariantPricingOnly,
   uploadImagesOnlyToExistingShopifyProduct,
 } from './shopifyService.js';
@@ -445,8 +447,31 @@ async function executePipelineRun(
         row.sku
       );
 
+      // Re-running "Image Upload" must not attach the same Drive images twice: if the SKU
+      // already has its images on Shopify, skip the download and only sync/re-check/activate.
+      let existingImageCount = 0;
+      try {
+        existingImageCount = await getExistingSkuImageCount(row);
+      } catch (err) {
+        log(
+          'image_automation',
+          'warn',
+          `Could not check existing Shopify images for ${row.sku} (${err instanceof Error ? err.message : 'unknown error'}); uploading Drive images.`,
+          row.sku
+        );
+      }
+      const imagesAlreadyAttached = existingImageCount > 0;
+      if (imagesAlreadyAttached) {
+        log(
+          'image_automation',
+          'info',
+          `${row.sku} already has ${existingImageCount} image(s) on Shopify — skipping image re-upload; re-checking draft data & QA only.`,
+          row.sku
+        );
+      }
+
       let processedImages: ProcessedImageResult[] = [];
-      if (row.imageSources.length > 0) {
+      if (row.imageSources.length > 0 && !imagesAlreadyAttached) {
         processedImages = await processProductImages({
           row,
           normalizedTitle: row.title,
@@ -479,6 +504,20 @@ async function executePipelineRun(
         log('shopify_draft_push', 'error', `Image-only upload failed: ${imgUploadErr}`, row.sku);
       }
 
+      // Draft products take price (and an empty description) from the Master Sheet.
+      if (updatedProduct && !imgUploadErr) {
+        try {
+          const syncNotes = await syncDraftProductFromSheet(row, updatedProduct);
+          for (const note of syncNotes) log('shopify_draft_push', 'info', `${row.sku}: ${note}`, row.sku);
+          if (syncNotes.length > 0) {
+            updatedProduct = (await getShopifyProductById(updatedProduct.id)) || updatedProduct;
+          }
+        } catch (err) {
+          imgUploadErr = err instanceof Error ? err.message : 'Draft sync from Master Sheet failed';
+          log('shopify_draft_push', 'error', `Draft sync failed: ${imgUploadErr}`, row.sku);
+        }
+      }
+
       upsertCatalogProduct(updatedProduct);
       const qaReport = await runAutomatedQA({
         runId,
@@ -488,6 +527,7 @@ async function executePipelineRun(
         allCatalogProducts: existingCatalog,
         qaConfig,
         uploadError: imgUploadErr,
+        imagesAlreadyAttached,
       });
 
       let finalStatus: SKUExecutionResult['finalStatus'] = 'Not to take';
