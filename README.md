@@ -51,9 +51,9 @@ Every blocked SKU is logged with structured machine-readable codes and human-rea
 
 ---
 
-## Quick Start (Local, 5 Brands & Dummy Store Testing)
+## Quick Start (Local, 6 Brands & Dummy Store Testing)
 
-> **Want to test safely on a free Shopify Dummy Store and connect all 5 Brand Master Sheets?** Follow the step-by-step guide in [docs/DUMMY_STORE_SETUP.md](docs/DUMMY_STORE_SETUP.md) or open **Store & Sheet Setup** inside the web app.
+> **Want to test safely on a free Shopify Dummy Store and connect all 6 Brand Master Sheets?** Follow the step-by-step guide in [docs/DUMMY_STORE_SETUP.md](docs/DUMMY_STORE_SETUP.md) or open **Store & Sheet Setup** inside the web app. The live product sheet (one tab per brand) and its Google access are documented in [docs/MASTER_SHEET_SETUP.md](docs/MASTER_SHEET_SETUP.md).
 
 1. **Install dependencies** (already installed if built in this workspace):
    ```bash
@@ -82,7 +82,7 @@ Edit `.env` and set `AUTOMATION_MODE=live` along with your credentials:
 
 - **Claude AI**: `ANTHROPIC_API_KEY`
 - **Shopify Admin API**: `SHOPIFY_STORE_DOMAIN`, `SHOPIFY_ADMIN_ACCESS_TOKEN`, `SHOPIFY_STOREFRONT_URL` (requires `read_products`, `write_products`, `read_publications`, `write_publications`, `read_inventory` — never writes inventory!)
-- **Google Sheets & Google Drive**: `GOOGLE_SPREADSHEET_ID`, `GOOGLE_SHEET_NAME`, and `GOOGLE_SERVICE_ACCOUNT_KEY_PATH` (or `GOOGLE_SERVICE_ACCOUNT_JSON`). Share your Master Sheet and Drive folders with the Service Account email.
+- **Google Sheets & Google Drive**: `GOOGLE_SPREADSHEET_ID`, `GOOGLE_SHEET_NAME`, and `GOOGLE_SERVICE_ACCOUNT_KEY_PATH` (or `GOOGLE_SERVICE_ACCOUNT_JSON`). Share your Master Sheet and Drive folders with the Service Account email. The live setup pastes the key in **Store & Sheet Setup** instead; see [docs/MASTER_SHEET_SETUP.md](docs/MASTER_SHEET_SETUP.md).
 - **Microsoft OneDrive / SharePoint**: Public "Anyone with the link" URLs work automatically; for private organizational drives, set `MS_GRAPH_TENANT_ID`, `MS_GRAPH_CLIENT_ID`, and `MS_GRAPH_CLIENT_SECRET`.
 - **Slack**: `SLACK_WEBHOOK_URL` and `SLACK_CHANNEL_NAME`.
 - **Auto-Polling Cron**: Set `AUTO_POLL_ENABLED=true` and `AUTO_POLL_CRON=*/5 * * * *` (or toggle directly in the UI).

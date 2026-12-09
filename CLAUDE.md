@@ -10,5 +10,10 @@
 - `Smart_Collections.csv`
 - `Custom_Collections.csv`
 
+## Live Master Sheet (`docs/MASTER_SHEET_SETUP.md`)
+- One Google Sheet (`VIP D2C - Productsheet`), one tab per brand: `VIP`, `ALFA`, `Skybags`, `Aristocrat`, `Caprese`, `Savoy Paris`. The `Master Sheet` tab is a backup and is not read.
+- The tool does not filter by the `Brand` column: each brand tab must hold only that brand's rows.
+- Google access is a service account key pasted in **Store & Sheet Setup**.
+
 ## Claude Execution Mode
 This project supports **Claude CLI** (`CLAUDE_MODE=cli` or `auto` without `ANTHROPIC_API_KEY`) in addition to the Anthropic SDK.

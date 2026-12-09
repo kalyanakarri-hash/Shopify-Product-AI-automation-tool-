@@ -47,11 +47,13 @@ Inside your **Dummy Store Shopify Admin**:
    - Click **Test Dummy Store Connection** — you should immediately see a green confirmation with your dummy store name, currency, product count, and **Online Store Channel: Ready ✓**.
    - Switch the toggle at the top-right of the card from **Sandbox Mode** to **Live / Dummy Store** and click **Save & Activate Connection**.
 
-> **Tip:** Once connected to your Dummy Store, you can test right away! Open **5 Brand Sheets**, add a test product row (or edit an existing one with a real public Google Drive / OneDrive / HTTPS image link), set status to `Upload`, and click **Run** on that single SKU. You will see the processed 1920×2400 WebP image and product appear directly inside your Dummy Shopify Admin, undergo Automated AI QA, and auto-publish Live (or stay Draft with itemized `Reason` if any check fails)!
+> **Tip:** Once connected to your Dummy Store, you can test right away! Open a **Brand Sheet**, add a test product row (or edit an existing one with a real public Google Drive / OneDrive / HTTPS image link), set status to `Upload`, and click **Run** on that single SKU. You will see the processed 1920×2400 WebP image and product appear directly inside your Dummy Shopify Admin, undergo Automated AI QA, and auto-publish Live (or stay Draft with itemized `Reason` if any check fails)!
 
 ---
 
 ## Part 4: Connect All 6 Brands (6 Master Sheets)
+
+> **Live store:** we use **Option B** (one file, one tab per brand). See [MASTER_SHEET_SETUP.md](MASTER_SHEET_SETUP.md) for the actual sheet, tab names and current status.
 
 You have two supported options for your 6 Brands (and you can also add or remove brands anytime from the UI):
 
@@ -59,13 +61,14 @@ You have two supported options for your 6 Brands (and you can also add or remove
 - Paste each brand's unique **Google Spreadsheet ID** (from `https://docs.google.com/spreadsheets/d/<SPREADSHEET_ID>/edit`) and its **Tab Name** (e.g. `Master Sheet`) in the **6 Brands — Master Google Sheets Mapping** panel.
 
 ### Option B: 1 Master Google Spreadsheet with 6 Brand Tabs
-- Paste the **same Google Spreadsheet ID** across all 6 Brands, and enter each brand's **Tab Name** (e.g., `Brand 1`, `Brand 2`, `Brand 3`, `Brand 4`, `Brand 5`, `Brand 6`).
+- Paste the **same Google Spreadsheet ID** across all 6 Brands, and enter each brand's **Tab Name** (live store: `VIP`, `ALFA`, `Skybags`, `Aristocrat`, `Caprese`, `Savoy Paris`).
+- Each tab must hold **only that brand's rows**: the tool does not filter by the `Brand` column.
 
 ### Google Service Account Setup (One-Time)
 1. In [Google Cloud Console](https://console.cloud.google.com/), enable **Google Sheets API** and **Google Drive API**.
 2. Create a **Service Account** → download its JSON key file.
-3. Copy the Service Account's `client_email` (e.g. `catalog-bot@your-project.iam.gserviceaccount.com`) and **Share** your 5 Brand Google Sheets (as **Editor**) and raw product image Drive folders (as **Viewer**) with that email.
-4. Paste the Service Account JSON into the **Google Service Account JSON** box in **Store & Sheet Setup**, save, and click **Test** next to each of your 5 Brands!
+3. Copy the Service Account's `client_email` (e.g. `catalog-bot@your-project.iam.gserviceaccount.com`) and **Share** your brand Google Sheet(s) (as **Editor**) and raw product image Drive folders (as **Viewer**) with that email.
+4. Paste the Service Account JSON into the **Google Service Account JSON** box in **Store & Sheet Setup**, save, and click **Test** next to each of your 6 Brands!
 
 ### Required Master Sheet Headers (Every Brand Sheet)
 `SKU`, `Title`, `Description`, `Vendor`, `Product Type`, `Tags`, `Price`, `Compare At Price`, `Option1 Name`, `Option1 Value`, `Option2 Name`, `Option2 Value`, `Barcode`, `Image Links`, `Automation Status`, `Reason`, `Product URL`, `Product Status`
