@@ -61,7 +61,21 @@ export default function QAExceptionsView({
 
   async function resetAndRerun(report: QAReport) {
     const { brandId, rowNumber, sku } = report;
-    const automationStatus = existsInShopify(report) ? 'Image Upload' : 'Upload';
+    const exists = existsInShopify(report);
+    const automationStatus = exists ? 'Image Upload' : 'Upload';
+    const message = exists
+      ? `Re-check ${sku}?\n\n` +
+        `This product already exists in Shopify, so the tool will use "Image Upload" (not "Upload"). ` +
+        `"Upload" always creates a new product and would make a duplicate.\n\n` +
+        `What will happen:\n` +
+        `• Images already on Shopify are not uploaded again.\n` +
+        `• If the product is still a Draft: price/MRP and title are set from the Master Sheet, and an empty description is filled.\n` +
+        `• QA runs again; if every check passes, the product goes LIVE.`
+      : `Upload ${sku} as a NEW Shopify product?\n\n` +
+        `"Upload" always creates a new product in Shopify. If this product already exists in Shopify ` +
+        `(for example, created by hand), this will make a DUPLICATE.\n\n` +
+        `QA runs straight away; if every check passes, the product goes LIVE.`;
+    if (!window.confirm(message)) return;
     try {
       await apiFetch(`/api/sheet/row/${brandId}/${rowNumber}/status`, {
         method: 'PATCH',
