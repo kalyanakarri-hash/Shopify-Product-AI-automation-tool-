@@ -45,7 +45,7 @@ import {
   generateMasterSheetFromDrive,
   parseListingWorkbookBuffer,
 } from '../services/driveSheetGeneratorService.js';
-import { testShopifyStoreConnection } from '../services/shopifyService.js';
+import { lookupSkuStatuses, testShopifyStoreConnection } from '../services/shopifyService.js';
 import { AuditAction, AutomationStatus, BrandSheetConfig, MasterSheetRow, UserRole } from '../types/index.js';
 
 const router = Router();
@@ -538,6 +538,29 @@ router.post('/system/test-shopify', requireAuth, requireRoles('admin', 'develope
     domain && token ? { domain, token, apiVersion } : undefined
   );
   res.json(result);
+});
+
+// Bulk "is it live?" check: paste a list of SKUs, get Shopify status for each (read-only).
+router.post('/shopify/sku-status', requireAuth, async (req, res) => {
+  const raw = req.body?.skus;
+  const skus: string[] = Array.isArray(raw)
+    ? raw.map(String)
+    : String(raw || '').split(/[\s,;]+/);
+  const cleaned = skus.map((s) => s.trim()).filter(Boolean);
+  if (cleaned.length === 0) {
+    res.status(400).json({ error: 'Paste at least one SKU.' });
+    return;
+  }
+  if (cleaned.length > 2000) {
+    res.status(400).json({ error: 'Please check at most 2000 SKUs at a time.' });
+    return;
+  }
+  try {
+    const results = await lookupSkuStatuses(cleaned);
+    res.json({ results });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'SKU status check failed' });
+  }
 });
 
 router.patch('/system/config', requireAuth, requireRoles('admin', 'developer'), (req, res) => {

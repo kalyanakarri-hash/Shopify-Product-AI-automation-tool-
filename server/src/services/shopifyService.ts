@@ -516,6 +516,118 @@ export async function listShopifyProducts(maxPages = 20): Promise<ShopifyProduct
   return results;
 }
 
+export interface SkuStatusResult {
+  sku: string;
+  found: boolean;
+  productId?: string;
+  title?: string;
+  handle?: string;
+  vendor?: string;
+  status?: 'ACTIVE' | 'DRAFT' | 'ARCHIVED';
+  publishedToOnlineStore?: boolean;
+  /** Active + published to Online Store = visible to shoppers. */
+  isLive: boolean;
+  adminUrl?: string;
+}
+
+/**
+ * Bulk "is it live?" check: takes a list of SKUs and returns the Shopify product
+ * status and Online Store publish state for each one. Read-only.
+ * Batches SKUs into OR-queries so 100+ SKUs need only a handful of API calls.
+ */
+export async function lookupSkuStatuses(rawSkus: string[]): Promise<SkuStatusResult[]> {
+  const skus = Array.from(
+    new Set(rawSkus.map((s) => s.trim()).filter(Boolean))
+  );
+  const creds = getActiveShopifyCreds();
+  const byLowerSku = new Map<string, SkuStatusResult>();
+
+  if (!creds.isLive) {
+    for (const p of stateStore.getShopifyProducts()) {
+      for (const v of p.variants) {
+        if (!v.sku) continue;
+        byLowerSku.set(v.sku.toLowerCase(), {
+          sku: v.sku,
+          found: true,
+          productId: p.id,
+          title: p.title,
+          handle: p.handle,
+          vendor: p.vendor,
+          status: p.status,
+          publishedToOnlineStore: p.publishedToOnlineStore,
+          isLive: p.status === 'ACTIVE' && p.publishedToOnlineStore,
+        });
+      }
+    }
+  } else {
+    const publicationId = await resolveOnlineStorePublicationId();
+    const shopDomain = await resolveMyshopifyDomain(creds.domain);
+    const storeHandle = shopDomain.replace(/\.myshopify\.com$/, '');
+    const query = `
+      query skuStatus($query: String!, $pub: ID!) {
+        productVariants(first: 250, query: $query) {
+          edges {
+            node {
+              sku
+              product {
+                id
+                title
+                handle
+                vendor
+                status
+                publishedOnPublication(publicationId: $pub)
+              }
+            }
+          }
+        }
+      }
+    `;
+    type Node = {
+      sku: string | null;
+      product: {
+        id: string;
+        title: string;
+        handle: string;
+        vendor: string;
+        status: 'ACTIVE' | 'DRAFT' | 'ARCHIVED';
+        publishedOnPublication: boolean;
+      };
+    };
+
+    const CHUNK = 40; // keeps the search query string well under Shopify limits
+    for (let i = 0; i < skus.length; i += CHUNK) {
+      const chunk = skus.slice(i, i + CHUNK);
+      const q = chunk.map((s) => `sku:"${s.replace(/"/g, '\\"')}"`).join(' OR ');
+      const data = await shopifyGraphQL<{ productVariants: { edges: Array<{ node: Node }> } }>(
+        query,
+        { query: q, pub: publicationId }
+      );
+      for (const { node } of data.productVariants.edges) {
+        if (!node.sku) continue;
+        const p = node.product;
+        const numericId = p.id.split('/').pop();
+        byLowerSku.set(node.sku.toLowerCase(), {
+          sku: node.sku,
+          found: true,
+          productId: p.id,
+          title: p.title,
+          handle: p.handle,
+          vendor: p.vendor,
+          status: p.status,
+          publishedToOnlineStore: p.publishedOnPublication,
+          isLive: p.status === 'ACTIVE' && p.publishedOnPublication,
+          adminUrl: `https://admin.shopify.com/store/${storeHandle}/products/${numericId}`,
+        });
+      }
+    }
+  }
+
+  // Shopify's sku: search is a prefix/fuzzy match, so only accept exact SKU matches.
+  return skus.map(
+    (sku) => byLowerSku.get(sku.toLowerCase()) || { sku, found: false, isLive: false }
+  );
+}
+
 export async function listShopifyCollections(maxPages = 10): Promise<ShopifyCollectionRecord[]> {
   const creds = getActiveShopifyCreds();
   if (!creds.isLive) {

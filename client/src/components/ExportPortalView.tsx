@@ -20,6 +20,7 @@ import {
   Clock,
 } from 'lucide-react';
 import { apiFetch, downloadBlob, ExportHistoryEntry, ExportPreset } from '../lib/api';
+import SkuStatusChecker from './SkuStatusChecker';
 
 type ExportEntity = 'products' | 'variants' | 'collections' | 'images' | 'metafields';
 
@@ -358,6 +359,8 @@ export default function ExportPortalView() {
           </button>
         </div>
       </div>
+
+      <SkuStatusChecker />
 
       {/* STEP 1: Choose What to Export */}
       <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
