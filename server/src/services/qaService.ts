@@ -328,7 +328,13 @@ export async function runAutomatedQA(params: {
     // 4. All Content Comparison (Master Sheet vs Shopify)
     // --------------------------------------------------------------------------
     const titleOverlap = tokenOverlapRatio(sheetRow.title, shopifyProduct.title);
-    const titleMatches = titleOverlap >= 0.75;
+    // The normalizer deliberately shortens long marketplace titles to the store style
+    // ("Caprese Charlot Sling Medium"). That is aligned if every word of the Shopify
+    // title comes from the sheet title; >=3 words stops a bare "Caprese" from passing.
+    const shopifyTitleWords = new Set(tokenize(shopifyProduct.title));
+    const isShortenedFromSheet =
+      shopifyTitleWords.size >= 3 && tokenOverlapRatio(shopifyProduct.title, sheetRow.title) === 1;
+    const titleMatches = titleOverlap >= 0.75 || isShortenedFromSheet;
     checks.push({
       code: 'CONTENT_TITLE_DIFF',
       category: 'content',
@@ -338,7 +344,9 @@ export async function runAutomatedQA(params: {
       expected: sheetRow.title,
       actual: shopifyProduct.title,
       message: titleMatches
-        ? `Shopify title aligns cleanly with Master Sheet (${Math.round(titleOverlap * 100)}% token match).`
+        ? titleOverlap >= 0.75
+          ? `Shopify title aligns cleanly with Master Sheet (${Math.round(titleOverlap * 100)}% token match).`
+          : `Shopify title is a shortened form of the Master Sheet title (all ${shopifyTitleWords.size} words taken from the sheet).`
         : `Title mismatch (${Math.round(titleOverlap * 100)}% overlap): Sheet="${sheetRow.title}" vs Shopify="${shopifyProduct.title}".`,
       reasonCode: titleMatches ? undefined : 'CONTENT_TITLE_MISMATCH',
     });
