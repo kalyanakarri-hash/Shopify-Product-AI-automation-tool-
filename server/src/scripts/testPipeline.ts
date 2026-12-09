@@ -84,12 +84,12 @@ async function main() {
   assert.equal(run.summary.qaPassedAndWentLive, 4, '3 valid Uploads (VIP, ALFA, Skybags) + 1 Price Update (Caprese)');
   assert.equal(run.summary.qaRejectedNotToTake, 2, 'VIP AERSTDATS (LP=0/no img) + Aristocrat ENVOYS75OCB (TBD/low-res/MRP<LP)');
 
-  // 4. Verify VIP Vero went live with sharp 1600x1600 WebP & VIP metafields
+  // 4. Verify VIP Vero went live with sharp 1920x2400 WebP & VIP metafields
   const vipRes = run.results.find((r) => r.sku === 'VEROS55CPA');
   assert.ok(vipRes);
   assert.equal(vipRes.finalStatus, 'GO live');
   assert.equal(vipRes.productStatus, 'Active');
-  assert.equal(vipRes.images[0].processedWidth, 1600);
+  assert.equal(vipRes.images[0].processedWidth, 1920);
   assert.ok(fs.existsSync(vipRes.images[0].localPath));
 
   // 5. Verify Caprese Price Update fast-track updated live Shopify price 1199 -> 799.80 without re-uploading images

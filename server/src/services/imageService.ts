@@ -401,7 +401,7 @@ function hexToRgba(hex: string) {
  * Automated Image Pipeline (Step 3 Upgrade):
  * 1. Fetches raw images from Google Drive, Microsoft OneDrive/SharePoint, or direct URLs.
  * 2. Validates image integrity and minimum resolution.
- * 3. Standardizes aspect ratio (default 1:1 1600x1600) & compresses to WebP or JPEG via sharp.
+ * 3. Standardizes aspect ratio (default 4:5 1920x2400) & compresses to WebP or JPEG via sharp.
  * 4. Auto-generates SKU-based SEO filenames and Claude AI Alt Text.
  */
 export async function processProductImages(params: {

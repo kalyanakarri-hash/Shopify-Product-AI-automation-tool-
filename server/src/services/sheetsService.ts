@@ -468,7 +468,7 @@ async function readSingleBrandGoogleSheet(brand: BrandSheetConfig): Promise<Mast
   const safeTab = brand.sheetTabName.includes(' ')
     ? `'${brand.sheetTabName.replace(/'/g, "''")}'`
     : brand.sheetTabName;
-  const range = `${safeTab}!A1:CZ2500`;
+  const range = `${safeTab}!A1:CZ`; // open-ended: read every row (Caprese alone is 2,700+)
 
   const res = await sheets.spreadsheets.values.get({
     spreadsheetId: brand.spreadsheetId,
@@ -765,7 +765,7 @@ export async function testBrandSheetConnection(params: {
 
     const vals = await sheets.spreadsheets.values.get({
       spreadsheetId: params.spreadsheetId,
-      range: `${safeTab}!A1:CZ500`,
+      range: `${safeTab}!A1:CZ`,
     });
     const rows = vals.data.values || [];
     const headers = (rows[0] || []).map((h) => String(h || '').trim());

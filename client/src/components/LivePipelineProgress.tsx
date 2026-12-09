@@ -48,7 +48,7 @@ const STEPS: Array<{
   {
     id: 'image_automation',
     shortLabel: '2. Images & Alt Text',
-    subLabel: '1600×1600 WebP + SEO',
+    subLabel: '1920×2400 WebP + SEO',
     icon: ImageIcon,
   },
   {

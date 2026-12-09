@@ -39,7 +39,7 @@ export function getPipelineRunningState() {
 /**
  * Executes the complete upgraded End-to-End AI Catalog Automation Pipeline:
  *  Step 1-3: Scans Master Sheet for rows marked "Upload" + enforces Unicommerce boundary
- *  Step 3+:  Automated Image Processing (Google Drive / OneDrive download -> sharp 1600x1600 WebP/JPEG -> SEO filename + AI Alt Text)
+ *  Step 3+:  Automated Image Processing (Google Drive / OneDrive download -> sharp 1920x2400 WebP/JPEG -> SEO filename + AI Alt Text)
  *  Step 4:   Claude AI Normalization & Shopify Draft Push with processed images -> Sheet: "Uploaded" / "Draft"
  *  Step 5:   Preview Product URL Generation -> Written to Sheet "Product URL"
  *  Step 6-8: Automated AI QA Engine (ZERO Manual QA!) -> Compares ALL content, pricing, images, URL vs Sheet

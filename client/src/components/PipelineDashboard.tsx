@@ -61,7 +61,7 @@ interface Props {
 
 const PIPELINE_STAGES = [
   { num: '1', title: 'Master Sheet Scan', desc: 'Detects rows marked Upload & checks Unicommerce guard' },
-  { num: '2', title: 'Auto Image Processing', desc: 'Google/MS Drive → 1600×1600 WebP/JPEG + SEO Alt Text' },
+  { num: '2', title: 'Auto Image Processing', desc: 'Google/MS Drive → 1920×2400 WebP/JPEG + SEO Alt Text' },
   { num: '3', title: 'Claude Draft Push', desc: 'Formats titles/handles & uploads Draft + processed media' },
   { num: '4', title: 'Preview URL Gen', desc: 'Writes Shopify preview Product URL back to Master Sheet' },
   { num: '5', title: 'Automated AI QA', desc: 'Zero manual QA: diffs all content, pricing, images & URL' },
@@ -293,7 +293,7 @@ export default function PipelineDashboard({
               </span>
             )}
           </div>
-          <div className="text-[11px] text-slate-400 mt-1">1600×1600 WebP/JPEG + Alt Text</div>
+          <div className="text-[11px] text-slate-400 mt-1">1920×2400 WebP/JPEG + Alt Text</div>
         </div>
       </div>
 

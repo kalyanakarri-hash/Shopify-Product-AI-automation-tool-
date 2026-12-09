@@ -47,7 +47,7 @@ Inside your **Dummy Store Shopify Admin**:
    - Click **Test Dummy Store Connection** — you should immediately see a green confirmation with your dummy store name, currency, product count, and **Online Store Channel: Ready ✓**.
    - Switch the toggle at the top-right of the card from **Sandbox Mode** to **Live / Dummy Store** and click **Save & Activate Connection**.
 
-> **Tip:** Once connected to your Dummy Store, you can test right away! Open **5 Brand Sheets**, add a test product row (or edit an existing one with a real public Google Drive / OneDrive / HTTPS image link), set status to `Upload`, and click **Run** on that single SKU. You will see the processed 1600×1600 WebP image and product appear directly inside your Dummy Shopify Admin, undergo Automated AI QA, and auto-publish Live (or stay Draft with itemized `Reason` if any check fails)!
+> **Tip:** Once connected to your Dummy Store, you can test right away! Open **5 Brand Sheets**, add a test product row (or edit an existing one with a real public Google Drive / OneDrive / HTTPS image link), set status to `Upload`, and click **Run** on that single SKU. You will see the processed 1920×2400 WebP image and product appear directly inside your Dummy Shopify Admin, undergo Automated AI QA, and auto-publish Live (or stay Draft with itemized `Reason` if any check fails)!
 
 ---
 

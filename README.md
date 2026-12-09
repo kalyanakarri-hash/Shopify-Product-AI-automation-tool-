@@ -4,7 +4,7 @@
 
 An end-to-end AI catalog operations platform implementing and upgrading the **Shopify Bulk Product Upload Automation & Export Portal** blueprint with:
 
-1. **Automated Image Processing Pipeline (Point 3 Upgrade)** — Pulls raw images directly from **Google Drive**, **Microsoft OneDrive / SharePoint**, or direct URLs; validates resolution; standardizes aspect ratio to **1600×1600 (1:1)**; compresses to **WebP/JPEG** via `sharp`; auto-generates **SKU-based SEO filenames** and **Claude AI SEO Alt Text**; and uploads media directly to Shopify via Staged Uploads before/during Draft push.
+1. **Automated Image Processing Pipeline (Point 3 Upgrade)** — Pulls raw images directly from **Google Drive**, **Microsoft OneDrive / SharePoint**, or direct URLs; validates resolution; standardizes aspect ratio to **1920×2400 (4:5)**; compresses to **WebP/JPEG** via `sharp`; auto-generates **SKU-based SEO filenames** and **Claude AI SEO Alt Text**; and uploads media directly to Shopify via Staged Uploads before/during Draft push.
 2. **Zero-Manual-QA Automated Verification & Go-Live Engine** — Completely eliminates manual QA testing. Immediately after Shopify Draft upload and Preview `Product URL` generation, the AI QA Engine fetches the product back from Shopify and compares **all content**, **pricing**, **compare-at pricing**, **processed images**, **preview URL**, **Unicommerce inventory boundary compliance**, and **Claude AI copy/quality checks** against the Unified Master Sheet:
    - **PASS** → Automatically sets Sheet `Automation Status` = `GO live`, activates the product (`Product Status` = `Active`) & publishes to the Online Store channel, writes the live `Product URL`, and sends a **Slack Go-Live Alert**.
    - **FAIL** → Keeps the product in `Draft`, sets Sheet `Automation Status` = `Not to take`, writes itemized, coded reasons into the **`Reason`** column explaining *why* it could not go live, and dispatches an **Unpublished SKU Exception Report** to Slack + downloadable `.xlsx`.
@@ -20,7 +20,7 @@ An end-to-end AI catalog operations platform implementing and upgrading the **Sh
 | **Step 1** | Client / Vendor | Supplies raw product catalog & Google Drive / Microsoft OneDrive image links | External Input |
 | **Step 2** | Project Manager | Adds rows to Unified Master Sheet (zero stock columns) | `Dont Upload` |
 | **Step 3** | Shopify Dev | Audits structural accuracy & flips status to trigger automation | `Upload` |
-| **Step 3B** | **Automated Image Engine (`sharp` + Claude)** | Downloads from Google Drive / OneDrive, validates min resolution, standardizes 1600×1600 WebP/JPEG, generates SEO filename & AI Alt Text | Remains `Upload` |
+| **Step 3B** | **Automated Image Engine (`sharp` + Claude)** | Downloads from Google Drive / OneDrive, validates min resolution, standardizes 1920×2400 WebP/JPEG, generates SEO filename & AI Alt Text | Remains `Upload` |
 | **Step 4** | **Claude AI + Shopify GraphQL** | Normalizes title/handle/SEO to store conventions, uploads staged media, creates Draft product (zero inventory writes) | `Uploaded` (`Draft`) |
 | **Step 5** | **URL Generator** | Extracts Shopify Preview `Product URL` and writes it to the sheet | Populates `Product URL` |
 | **Step 6** | **Automated AI QA Engine (No Manual QA)** | Refetches product from Shopify; diffs title, description, vendor, type, SKU, **price**, **compare-at price**, media status, alt text, preview URL & AI copy gate vs Master Sheet | Automated Audit |
@@ -72,7 +72,7 @@ Every blocked SKU is logged with structured machine-readable codes and human-rea
    - **Project Manager (Ops)**: `ops@storeops.local` / `ops123`
    - **Shopify Developer**: `dev@storeops.local` / `dev123`
    - **Export Viewer**: `viewer@storeops.local` / `viewer123`
-5. Click **Run Automation Pipeline** in the Command Center to test the full pipeline immediately against the seeded Master Sheet (2 valid SKUs auto-publish live with real `sharp`-processed 1600×1600 WebP images, and 3 faulty SKUs demonstrate automatic rejection reasons for pricing, low-res image + placeholder text, and missing images).
+5. Click **Run Automation Pipeline** in the Command Center to test the full pipeline immediately against the seeded Master Sheet (2 valid SKUs auto-publish live with real `sharp`-processed 1920×2400 WebP images, and 3 faulty SKUs demonstrate automatic rejection reasons for pricing, low-res image + placeholder text, and missing images).
 
 ---
 

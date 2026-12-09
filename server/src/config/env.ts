@@ -73,8 +73,8 @@ export const env = {
 
   // Image Processing Defaults
   imageConfig: {
-    targetWidth: parseNum(process.env.IMAGE_TARGET_WIDTH, 1600),
-    targetHeight: parseNum(process.env.IMAGE_TARGET_HEIGHT, 1600),
+    targetWidth: parseNum(process.env.IMAGE_TARGET_WIDTH, 1920),
+    targetHeight: parseNum(process.env.IMAGE_TARGET_HEIGHT, 2400),
     outputFormat: (process.env.IMAGE_OUTPUT_FORMAT === 'jpeg' ? 'jpeg' : 'webp') as
       | 'webp'
       | 'jpeg',
