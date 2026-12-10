@@ -4,6 +4,8 @@ import tailwindcss from 'tailwindcss';
 import autoprefixer from 'autoprefixer';
 import path from 'path';
 
+const apiTarget = `http://localhost:${process.env.PORT || 3001}`;
+
 export default defineConfig({
   root: path.resolve(__dirname),
   plugins: [react()],
@@ -19,11 +21,11 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': {
-        target: 'http://localhost:3001',
+        target: apiTarget,
         changeOrigin: true,
       },
       '/processed-images': {
-        target: 'http://localhost:3001',
+        target: apiTarget,
         changeOrigin: true,
       },
     },
