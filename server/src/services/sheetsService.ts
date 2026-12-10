@@ -544,6 +544,21 @@ async function readSingleBrandMicrosoftExcel(brand: BrandSheetConfig): Promise<M
   return rows;
 }
 
+/** "2026-12-09 20:15" in India time (the sheet's time zone), written to "Last Updated" on every row update. */
+function sheetUpdateTimestamp(date = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(date);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '';
+  return `${get('year')}-${get('month')}-${get('day')} ${get('hour') === '24' ? '00' : get('hour')}:${get('minute')}`;
+}
+
 async function writeBackMicrosoftExcelControlColumns(
   brand: BrandSheetConfig,
   rowNumber: number,
@@ -595,6 +610,7 @@ async function writeBackMicrosoftExcelControlColumns(
   await writeCell(['product url', 'preview url', 'url'], patch.productUrl);
   await writeCell(['product status', 'draft/active', 'shopify status'], patch.productStatus);
   await writeCell(['shopify product id'], patch.shopifyProductId);
+  await writeCell(['last updated'], sheetUpdateTimestamp());
 }
 
 /**
@@ -693,6 +709,7 @@ export async function updateMasterSheetControlColumns(
   pushUpdate(['product url', 'preview url', 'url'], patch.productUrl);
   pushUpdate(['product status', 'draft/active', 'shopify status'], patch.productStatus);
   pushUpdate(['shopify product id'], patch.shopifyProductId);
+  if (updates.length > 0) pushUpdate(['last updated'], sheetUpdateTimestamp());
 
   if (updates.length > 0) {
     await withSheetsQuotaRetry(
