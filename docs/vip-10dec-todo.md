@@ -9,10 +9,10 @@ Source: `Listing data - SP.xlsx` (tab `New`). Master sheet: **VIP** tab, rows 11
 
 | Product | SKU (variant) | Sheet row | Shopify ID | Status |
 |---|---|---|---|---|
-| VIP Shock Edge Cabin | SHOCEDCBSGN (Green), SHOCEDCBWDB (Blue) | 110, 111 | 9275041284167 | **Live** (no capacity, no tablet sleeve) |
-| VIP Shock Edge Medium | SHOCEDMDSGN (Green), SHOCEDMDWDB (Blue) | 112, 113 | 9275062583367 | **Live** (no capacity) |
-| VIP Shock Edge Large | SHOCEDLGSGN (Green), SHOCEDLGWDB (Blue) | 114, 115 | 9275082276935 | **Live** (no capacity) |
-| VIP Klique | KLIQSTCBMGY (Metallic Grey), KLIQSTCBPEB (Peacock Blue) | 116, 117 | 9275153809479 | **Draft** (no images, no capacity, no tablet sleeve) |
+| VIP Shock Edge Cabin | SHOCEDCBSGN (Green), SHOCEDCBWDB (Blue) | 110, 111 | 9275041284167 | **Live** (45 L, no tablet sleeve) |
+| VIP Shock Edge Medium | SHOCEDMDSGN (Green), SHOCEDMDWDB (Blue) | 112, 113 | 9275062583367 | **Live** (69 L) |
+| VIP Shock Edge Large | SHOCEDLGSGN (Green), SHOCEDLGWDB (Blue) | 114, 115 | 9275082276935 | **Live** (103 L) |
+| VIP Klique | KLIQSTCBMGY (Metallic Grey), KLIQSTCBPEB (Peacock Blue) | 116, 117 | 9275153809479 | **Draft** (no images; 31 L set, no tablet sleeve) |
 
 Live URLs: `https://vipbags.com/products/vip-shock-edge-cabin` / `-medium` / `-large`.
 Klique preview: see `Product URL` on rows 116-117.
@@ -28,13 +28,16 @@ Klique preview: see `Product URL` on rows 116-117.
 - [x] Shock Edge Cabin, Medium, Large set Active and published; rows 110-115 marked `GO live` / `Active`.
 - [x] Tablet Sleeve cleared in the sheet on rows 110, 111, 116, 117.
 
-## To-do: capacity (open, same as the 9 Dec capacity gap)
+## Capacity (done 11 Dec)
 
-- [ ] **Get real capacity (litres) from VIP** for Shock Edge Cabin, Medium, Large and Klique Cabin.
-      The client sheet had 1.87 / 2.861 / 4.239 / 1.83, which cannot be right (box volume is about
-      40 / 64 / 98 L for Shock Edge). Do not estimate from the dimensions.
-- [ ] Put the values in `Capacity (Ltr)` (column W) on rows 110-117, then set the metafield
-      `dimension.capacity_l` on the 8 variants in Shopify. **Do not re-run `Upload`** (see tool to-do).
+- [x] **Real capacity received from VIP (11 Dec):** Shock Edge Cabin 45 L, Medium 69 L, Large 103 L
+      (Green and Blue the same); Klique Cabin 31 L. The first client sheet had 1.87 / 2.861 / 4.239 / 1.83.
+- [x] Written to `Capacity (Ltr)` (column W) on rows 110-117, and set as `dimension.capacity_l` on the 8
+      variants in Shopify with a one-off script (not `Upload`, which would create duplicates). The live
+      Shock Edge pages now show "N Litres" under Weight & Capacity. Klique is still a Draft.
+
+## To-do: tablet sleeve (open)
+
 - [ ] **Tablet sleeve:** client sheet had `4.6"` on Cabin and Klique (a size, not Yes/No). Ask VIP if
       the Cabin and Klique cases have a tablet sleeve, then fill the sheet and Shopify.
 
@@ -44,7 +47,21 @@ Klique preview: see `Product URL` on rows 116-117.
 - [ ] Put the Drive folder links in `Raw Image Links` (rows 116, 117) and share the folder with the tool's service account.
 - [ ] Process to PDP rules (1920x2400 WebP, <=200 KB, `0.webp`, `1.webp`...), then add images
       to the **existing** Draft with `Image Upload` (not `Upload`).
-- [ ] Take Klique live once images and capacity are in.
+- [ ] Take Klique live once images are in (capacity 31 L is already set).
+
+## To-do: Savoy Paris batch (parked 11 Dec, not started)
+
+Source: the updated `Listing data - SP.xlsx` on Drive (file id `1TYAqG74M4bnJOyNLL3uSbOgKQFtKrX9w`, tab `New`).
+It holds the 8 VIP SKUs above plus **48 Savoy Paris SKUs**. The master **Savoy Paris** tab is still empty.
+
+- [ ] Add the 48 rows to the **Savoy Paris** tab (not the VIP tab). Ranges: Montre (8), Marais (8), Concorde (2),
+      Orsay (6), Eiffel (6), Madeleine (6), Rivoli (6), Sienne (6).
+- [ ] Prices: file has MRP = LP (no discount) for every Savoy row; confirm that is intended before upload.
+- [ ] Ask the client to fix before upload: **Orsay** Medium and Large titles are swapped against the SKU colour
+      (`ORSISTMDBLS` is titled "Poseidon", `ORSISTMDPSD` is titled "Blue Surf", same for `...LG...`);
+      **Sienne** Grey / Deep Dive are swapped the same way (`SIENEW58DDE` is titled "Grey").
+- [ ] Capacity for the Savoy rows is in the file (e.g. Montre 45 / 69 / 103 L); check it against the dimensions first.
+- [ ] Then: images, `Upload` pilot, QA, go live (Savoy template suffix `savoy-paris`).
 
 ## To-do: checks
 
