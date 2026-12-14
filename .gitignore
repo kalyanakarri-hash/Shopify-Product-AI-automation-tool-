@@ -12,4 +12,8 @@ data/processed-images/
 data/client-sheets/*
 !data/client-sheets/.gitkeep
 exports/master-sync/
+exports/price-update/
+exports/sku-status/
+exports/onboarding/
+.agents/
 .opencode 

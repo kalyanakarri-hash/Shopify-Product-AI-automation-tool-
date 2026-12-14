@@ -96,6 +96,61 @@
       "source": "backnotprop/pstack",
       "sourceType": "github"
     },
+    "vip-client-price-update": {
+      "computedHash": "d727f9f4c7f5c1d645a487f316ffc35e30f7732616fe9c158482cf960a09d273",
+      "source": "../vip-ops-skills",
+      "sourceType": "local"
+    },
+    "vip-daily-product-update-report": {
+      "computedHash": "0b5062c2f0329f3da2fcb00ce6128ce0f8e14e119b2764eb23ab22e9cecb2834",
+      "source": "../vip-ops-skills",
+      "sourceType": "local"
+    },
+    "vip-images-to-live": {
+      "computedHash": "840bb774f20471ff65ecb8095f4860e0d7292e8805ac05a48b3e7ee2de7872e5",
+      "source": "../vip-ops-skills",
+      "sourceType": "local"
+    },
+    "vip-master-sheet-backfill": {
+      "computedHash": "fd134c0fc4f09883d37bae99f24a5ea1c57a498c6b1ad99bb0d33b441b09367b",
+      "source": "../vip-ops-skills",
+      "sourceType": "local"
+    },
+    "vip-new-sku-onboarding": {
+      "computedHash": "f1a8d7fa5927c508ffef1b0d9a28ddb610b0b926670ac3b0a29746b86bf74102",
+      "source": "../vip-ops-skills",
+      "sourceType": "local"
+    },
+    "vip-ops-core": {
+      "computedHash": "7022db71ac09d77b986037b3606315791b30c63ecc1cbfa1cc8aee8bdbc1eba0",
+      "source": "../vip-ops-skills",
+      "sourceType": "local"
+    },
+    "vip-ops-setup": {
+      "computedHash": "8ae79db5e96a456d17721d487c345b511bef6116b8736bf7fa54277272e02322",
+      "source": "../vip-ops-skills",
+      "sourceType": "local"
+    },
+    "vip-session-handover": {
+      "computedHash": "8463dd67847783f8331ae87c229680e4b55209384abab969abaf887289d07071",
+      "source": "../vip-ops-skills",
+      "sourceType": "local"
+    },
+    "vip-shopify-field-patch": {
+      "computedHash": "7c5ddc6c5da8e3b0e9add8d287168f66c130b155e2ebe4f28babf542e087b98b",
+      "source": "../vip-ops-skills",
+      "sourceType": "local"
+    },
+    "vip-sku-status-audit": {
+      "computedHash": "8eb8bf55fd2d047845388d8bf6b8245e44d466efef7b48ca00220e19f909a44a",
+      "source": "../vip-ops-skills",
+      "sourceType": "local"
+    },
+    "vip-variant-publish-control": {
+      "computedHash": "515da60a72fab4e68ad3cb454961f19dff5ed5403ff760a6f7253911c94a5b33",
+      "source": "../vip-ops-skills",
+      "sourceType": "local"
+    },
     "why": {
       "commit": "691e25858516d00395fa70fd601a57e72fe09fb1",
       "computedHash": "74808a284f2e6116721fb43aeb99ab61179291c517f07fb3282107c5be0591c5",

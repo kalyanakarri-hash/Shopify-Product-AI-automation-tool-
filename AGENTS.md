@@ -1,0 +1,35 @@
+# Shopify Product Automation (VIP Bags)
+
+Project instructions for every agent (Claude Code reads them through `CLAUDE.md`).
+
+## Ops skills: `vip-ops-skills` pack
+Catalog operations use the `vip-*` skills from the separate `vip-ops-skills` repo. They are installed here for Claude Code (`.claude/skills/`) and Codex / Antigravity (`.agents/skills/`) with `npx skills`. Do not edit the installed copies: change the pack repo, then update.
+- `vip-ops-core`: rules for every catalog task. Read first.
+- `vip-ops-setup`: read-only setup check (tools, skills, where keys come from, Shopify and sheet access). Agents never create, edit or print keys; the user sets them.
+- `vip-client-price-update`: re-price existing products from a client sheet's highlighted rows.
+- `vip-sku-status-audit`: live / draft / missing status of SKUs on Shopify and in the master sheet.
+- `vip-new-sku-onboarding`: new SKUs from a client listing file into the master sheet and onto Shopify.
+- `vip-shopify-field-patch`: content fixes by SKU (title, description, tags, SEO, barcode, metafields) with undo.
+- `vip-master-sheet-backfill`: fill blank master-sheet cells (URL, status, product ID) from Shopify.
+- `vip-variant-publish-control`: hide or show one colour on the store, or keep products in Draft; marks rows `Not to take`.
+- `vip-images-to-live`: readiness check, queue `Image Upload`, take ready Draft products live.
+- `vip-daily-product-update-report`: the daily product update text and a links file. Read only.
+- `vip-session-handover`: handover notes in `docs/handover/`; read them at the start of a session.
+
+## Project skills (`.claude/skills/`)
+- `pdp-image-processing`: PDP Image Processing Rules (`1920x2400` 4:5 WebP, `<=200KB` standard / `<=100KB` lifestyle, `0.webp` / `1.webp` naming, Skybags background exception, Set of 2 / Set of 3 rules).
+- `vip-metafields-collections`: VIP Bags Shopify catalog schema, 98 metafield definitions (56 Product, 36 Variant, 6 Collection), 5 metaobject schemas, brand-wise template suffixes (`VIP` -> `""`, `Savoy` -> `savoy-paris`), 5 standard `Type` codes (`HL`, `SL`, `BP`, `DF`, `FS`), 22 Smart Collections, and 234 Custom Collections.
+
+## Live Store Reference CSVs (`data/shopify-reference/`)
+- `Metafield_Definitions.csv`
+- `Metaobject_Definitions.csv`
+- `Smart_Collections.csv`
+- `Custom_Collections.csv`
+
+## Live Master Sheet (`docs/MASTER_SHEET_SETUP.md`)
+- One Google Sheet (`VIP D2C - Productsheet`), one tab per brand: `VIP`, `ALFA`, `Skybags`, `Aristocrat`, `Caprese`, `Savoy Paris`. The `Master Sheet` tab is a backup and is not read.
+- The tool does not filter by the `Brand` column: each brand tab must hold only that brand's rows.
+- Google access is a service account key pasted in **Store & Sheet Setup**.
+
+## Claude Execution Mode
+This project supports **Claude CLI** (`CLAUDE_MODE=cli` or `auto` without `ANTHROPIC_API_KEY`) in addition to the Anthropic SDK.

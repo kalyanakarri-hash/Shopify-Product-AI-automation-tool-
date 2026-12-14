@@ -1,0 +1,29 @@
+# Project Knowledge Base: Shopify Product Automation (VIP Bags)
+
+Internal tool that turns rows in a Google Master Sheet into Shopify products (images, metafields, collections, QA, go-live), plus an export portal. Brands: VIP, ALFA, Skybags, Aristocrat, Caprese, Savoy Paris.
+
+This folder is the preserved knowledge base for continuing work in a new Claude account.
+
+## Index
+
+| File | Read it for |
+|---|---|
+| [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) | What the tool is for, who uses it, business scope |
+| [TECHNICAL_CONTEXT.md](TECHNICAL_CONTEXT.md) | Stack, code layout, env config, integrations, commands |
+| [DECISIONS_AND_RULES.md](DECISIONS_AND_RULES.md) | Rules, decisions and lessons that must be followed |
+| [CURRENT_STATUS.md](CURRENT_STATUS.md) | Done / open work and next steps (as of 2026-12-11) |
+
+## Existing docs (not duplicated here)
+
+- [AUTOMATION_RULES_AND_FEATURES.md](AUTOMATION_RULES_AND_FEATURES.md): operator-facing rules, statuses, image rules, QA checks.
+- [MASTER_SHEET_SETUP.md](MASTER_SHEET_SETUP.md): live sheet layout, one tab per brand, Google service account setup.
+- [DUMMY_STORE_SETUP.md](DUMMY_STORE_SETUP.md): test store setup.
+- [future-scope/](future-scope/): planned (not built) ideas: master-sheet auto sync, Slack status/price reports.
+- Work plans: [caprese-9dec-todo.md](caprese-9dec-todo.md), [vip-10dec-todo.md](vip-10dec-todo.md), reports [caprese-final-report-9dec.md](caprese-final-report-9dec.md), [caprese-purple-report-9dec.md](caprese-purple-report-9dec.md).
+- Root: `CLAUDE.md` (project instructions), `README.md` (original blueprint; partly stale, see `2026-12-08_DRIFT_REPORT.md`).
+- Project skills in `.claude/skills/`: `pdp-image-processing`, `vip-metafields-collections` (schema reference). Reference CSVs in `data/shopify-reference/`.
+
+## Limitations of this knowledge base
+
+- Built 2026-12-11 from repo files, `CLAUDE.md`, saved memory notes and git history only. Past chat transcripts were not reviewed, so reasoning that lived only in chats may be missing.
+- No secrets are recorded. Credentials live in `.env` (git-ignored) and in `data/runtime/state.json` (not in git).

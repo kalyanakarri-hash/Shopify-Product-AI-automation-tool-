@@ -63,6 +63,23 @@ It holds the 8 VIP SKUs above plus **48 Savoy Paris SKUs**. The master **Savoy P
 - [ ] Capacity for the Savoy rows is in the file (e.g. Montre 45 / 69 / 103 L); check it against the dimensions first.
 - [ ] Then: images, `Upload` pilot, QA, go live (Savoy template suffix `savoy-paris`).
 
+## Internal QC fixes (11 Dec, Shock Edge, live)
+
+- [x] **Key features:** description bullets replaced with the sheet's key-feature lines (Cabin has the laptop line).
+- [x] **Warranty box:** set `custom.warranty_description` (the theme's warranty box reads it). The client's Terms & Conditions
+      cell is cut off at 255 characters, so only the complete sentences are shown.
+- [x] **Cabin tablet sleeve:** `custom.tablet_sleeve` = `4.6"` on both Cabin variants.
+- [ ] **Meta description (OPEN, reverted):** the live theme (`snippets/meta-tags.liquid`, line 50) gives every product page the
+      same "30-day trial & lifetime warranty" sentence. A first fix (use the product's SEO description) changed 376 live
+      products, about 190 of which have poor SEO text (raw HTML, all caps, very short), so it was **reverted** on 11 Dec and the
+      file matches the original again. Needs a scoped fix by the theme developer; the Shock Edge SEO text is already stored in Shopify.
+- [x] **H1 followed the colour wrongly:** product titles are now colour-neutral ("VIP Shock Edge Cabin"); Green/Blue stay variants.
+      SEO title/description no longer say only "Green". Handles and URLs unchanged.
+- [ ] Get the **full warranty claim steps** from the client (cell truncated at 255 characters), then add them.
+- [ ] Theme still rounds `15.6"` to `15"` and `22.5` cm to `22` on the page (data is correct in Shopify).
+- [ ] **Tool:** the sheet and tool still carry the old generic bullets and colour-in-title; a later `Upload` could undo these fixes.
+      Make the tool write the sheet's key features and a colour-neutral title.
+
 ## To-do: checks
 
 - [ ] Product titles carry the first colour ("VIP Shock Edge Cabin Green"). Rename the 3 live products
