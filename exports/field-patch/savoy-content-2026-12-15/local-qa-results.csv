@@ -1,0 +1,19 @@
+SKU,Shopify title,Local QA,Local blockers,Warnings,Draft preview verified,Sheet hold,Online stock,Stock tracked,Capacity (L),Box volume (L),Review capacity,External Claude QA
+MONHBDCBGRN,Savoy Paris Montre Hybrid,Pass,,,true,Not to take,0,false,45,40.3,true,Not run
+MONHBDCBNVY,Savoy Paris Montre Hybrid,Pass,,,true,Not to take,0,true,45,40.3,true,Not run
+MONT8WCBGRN,Savoy Paris Montre Cabin,Pass,,,true,Not to take,0,false,45,40.3,true,Not run
+MONT8WCBNVY,Savoy Paris Montre Cabin,Pass,,,true,Not to take,0,true,45,40.3,true,Not run
+MONT8WMDGRN,Savoy Paris Montre Medium,Pass,,,true,Not to take,0,false,69,72.13,false,Not run
+MONT8WMDNVY,Savoy Paris Montre Medium,Pass,,,true,Not to take,0,true,69,72.13,false,Not run
+MONT8WLGGRN,Savoy Paris Montre Large,Pass,,,true,Not to take,0,false,103,105.36,false,Not run
+MONT8WLGNVY,Savoy Paris Montre Large,Pass,,,true,Not to take,0,true,103,105.36,false,Not run
+TEMARACRBLK,Savoy Paris Marais Rolling Tote,Pass,,,true,Not to take,0,false,33,33.19,false,Not run
+TEMARACRIVY,Savoy Paris Marais Rolling Tote,Pass,,,true,Not to take,0,true,33,33.19,false,Not run
+MARACLCBBLK,Savoy Paris Marais Cabin,Pass,,,true,Not to take,0,false,41,40.74,true,Not run
+MARACLCBIVY,Savoy Paris Marais Cabin,Pass,,,true,Not to take,0,true,41,40.74,true,Not run
+MARACLMDBLK,Savoy Paris Marais Medium,Pass,,,true,Not to take,0,false,73,69.77,true,Not run
+MARACLMDIVY,Savoy Paris Marais Medium,Pass,,,true,Not to take,0,true,73,69.77,true,Not run
+MARACLLGBLK,Savoy Paris Marais Large,Pass,,,true,Not to take,0,false,110,104.81,true,Not run
+MARACLLGIVY,Savoy Paris Marais Large,Pass,,,true,Not to take,0,true,110,104.81,true,Not run
+CONCSTCBBLK,Savoy Paris Concorde Cabin,Pass,,,true,Not to take,0,false,39,41.47,false,Not run
+CONCSTCBGRN,Savoy Paris Concorde Cabin,Pass,,,true,Not to take,0,true,39,41.47,false,Not run

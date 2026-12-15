@@ -1,0 +1,12 @@
+{"time":"2026-12-15T14:28:02.371Z","sku":"LEXUSC55AST","action":"productUpdate","data":{"productUpdate":{"userErrors":[]}}}
+{"time":"2026-12-15T14:28:04.729Z","sku":"LEXUSC55AST","action":"ready","wanted":["gid://shopify/MediaImage/35573396176967","gid://shopify/MediaImage/35573396209735","gid://shopify/MediaImage/35573396242503"]}
+{"time":"2026-12-15T14:28:05.342Z","sku":"LEXUSC55AST","action":"productVariantsBulkUpdate","data":{"productVariantsBulkUpdate":{"userErrors":[]}}}
+{"time":"2026-12-15T14:28:06.269Z","sku":"LEXUSC55AST","action":"metafieldsSet","data":{"metafieldsSet":{"userErrors":[]}}}
+{"time":"2026-12-15T14:28:07.345Z","sku":"LEXUSC55AST","action":"fileUpdate","data":{"fileUpdate":{"userErrors":[]}}}
+{"time":"2026-12-15T14:28:07.900Z","action":"verified","sku":"LEXUSC55AST","wanted":["gid://shopify/MediaImage/35573396176967","gid://shopify/MediaImage/35573396209735","gid://shopify/MediaImage/35573396242503"]}
+{"time":"2026-12-15T14:28:10.774Z","sku":"LEXUSC66AST","action":"productUpdate","data":{"productUpdate":{"userErrors":[]}}}
+{"time":"2026-12-15T14:28:13.124Z","sku":"LEXUSC66AST","action":"ready","wanted":["gid://shopify/MediaImage/35573403091015","gid://shopify/MediaImage/35573403123783","gid://shopify/MediaImage/35573403156551"]}
+{"time":"2026-12-15T14:28:13.661Z","sku":"LEXUSC66AST","action":"productVariantsBulkUpdate","data":{"productVariantsBulkUpdate":{"userErrors":[]}}}
+{"time":"2026-12-15T14:28:14.656Z","sku":"LEXUSC66AST","action":"metafieldsSet","data":{"metafieldsSet":{"userErrors":[]}}}
+{"time":"2026-12-15T14:28:15.684Z","sku":"LEXUSC66AST","action":"fileUpdate","data":{"fileUpdate":{"userErrors":[]}}}
+{"time":"2026-12-15T14:28:16.203Z","action":"verified","sku":"LEXUSC66AST","wanted":["gid://shopify/MediaImage/35573403091015","gid://shopify/MediaImage/35573403123783","gid://shopify/MediaImage/35573403156551"]}

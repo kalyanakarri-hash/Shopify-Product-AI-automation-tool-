@@ -1,0 +1,184 @@
+[
+  {
+    "id": "gid://shopify/Product/9306066223175",
+    "handle": "vip-lexus-55-cabin-ast",
+    "status": "UNLISTED",
+    "title": "VIP Lexus 55 Cabin AST",
+    "publishedOnPublication": true,
+    "collections": {
+      "nodes": [
+        {
+          "handle": "vip-trolley-bags"
+        },
+        {
+          "handle": "vip-cabin-size"
+        },
+        {
+          "handle": "curated-collection"
+        }
+      ]
+    },
+    "media": {
+      "nodes": [
+        {
+          "id": "gid://shopify/MediaImage/35571752861767",
+          "alt": "Draft placeholder for LEXUSC55AST (55 cm). Photo shows VIP Lexus 76 cm in Caster Grey.",
+          "status": "READY",
+          "image": {
+            "width": 1920,
+            "height": 2400,
+            "url": "https://cdn.shopify.com/s/files/1/0664/5370/0679/files/LEXUSC55AST-draft-placeholder.webp?v=1797342333"
+          }
+        }
+      ]
+    },
+    "variants": {
+      "nodes": [
+        {
+          "id": "gid://shopify/ProductVariant/50655663161415",
+          "sku": "LEXUSC55AST",
+          "price": "8260.00",
+          "compareAtPrice": "11800.00",
+          "image": {
+            "url": "https://cdn.shopify.com/s/files/1/0664/5370/0679/files/LEXUSC55AST-draft-placeholder.webp?v=1797342333"
+          },
+          "media": {
+            "nodes": [
+              {
+                "id": "gid://shopify/MediaImage/35571752861767"
+              }
+            ]
+          },
+          "gallery": {
+            "value": "[\"gid://shopify/MediaImage/35571752861767\"]",
+            "compareDigest": "ea9e5163f426606f7c23579875bc81d3d450a579f8230a85077edf1d7b9a4c15"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "gid://shopify/Product/9306066321479",
+    "handle": "vip-lexus-66-medium-ast",
+    "status": "UNLISTED",
+    "title": "VIP Lexus 66 Medium AST",
+    "publishedOnPublication": true,
+    "collections": {
+      "nodes": [
+        {
+          "handle": "curated-collection"
+        }
+      ]
+    },
+    "media": {
+      "nodes": [
+        {
+          "id": "gid://shopify/MediaImage/35571756957767",
+          "alt": "Draft placeholder for LEXUSC66AST (66 cm). Photo shows VIP Lexus 76 cm in Caster Grey.",
+          "status": "READY",
+          "image": {
+            "width": 1920,
+            "height": 2400,
+            "url": "https://cdn.shopify.com/s/files/1/0664/5370/0679/files/LEXUSC66AST-draft-placeholder.webp?v=1797342341"
+          }
+        }
+      ]
+    },
+    "variants": {
+      "nodes": [
+        {
+          "id": "gid://shopify/ProductVariant/50655663292487",
+          "sku": "LEXUSC66AST",
+          "price": "9940.00",
+          "compareAtPrice": "14200.00",
+          "image": {
+            "url": "https://cdn.shopify.com/s/files/1/0664/5370/0679/files/LEXUSC66AST-draft-placeholder.webp?v=1797342341"
+          },
+          "media": {
+            "nodes": [
+              {
+                "id": "gid://shopify/MediaImage/35571756957767"
+              }
+            ]
+          },
+          "gallery": {
+            "value": "[\"gid://shopify/MediaImage/35571756957767\"]",
+            "compareDigest": "9e3de8a18ab9b15451b69ea73863b297a8de7a931b0ac3f1f6e7886dfe8257b0"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "gid://shopify/Product/9306066485319",
+    "handle": "vip-lexus-76-large-ast",
+    "status": "UNLISTED",
+    "title": "VIP Lexus 76 Large AST",
+    "publishedOnPublication": true,
+    "collections": {
+      "nodes": [
+        {
+          "handle": "curated-collection"
+        }
+      ]
+    },
+    "media": {
+      "nodes": [
+        {
+          "id": "gid://shopify/MediaImage/35568169222215",
+          "alt": "VIP Lexus 76 cm, caster grey (LEXUSC76AST)",
+          "status": "READY",
+          "image": {
+            "width": 1920,
+            "height": 2400,
+            "url": "https://cdn.shopify.com/s/files/1/0664/5370/0679/files/LEXUSC76AST-1.webp?v=1797332670"
+          }
+        },
+        {
+          "id": "gid://shopify/MediaImage/35568169254983",
+          "alt": "VIP Lexus 76 cm, atlantis green (LEXUSC76AST)",
+          "status": "READY",
+          "image": {
+            "width": 1920,
+            "height": 2400,
+            "url": "https://cdn.shopify.com/s/files/1/0664/5370/0679/files/LEXUSC76AST-2.webp?v=1797332670"
+          }
+        },
+        {
+          "id": "gid://shopify/MediaImage/35568169287751",
+          "alt": "VIP Lexus 76 cm, coral pink (LEXUSC76AST)",
+          "status": "READY",
+          "image": {
+            "width": 1920,
+            "height": 2400,
+            "url": "https://cdn.shopify.com/s/files/1/0664/5370/0679/files/LEXUSC76AST-3.webp?v=1797332670"
+          }
+        }
+      ]
+    },
+    "variants": {
+      "nodes": [
+        {
+          "id": "gid://shopify/ProductVariant/50655663456327",
+          "sku": "LEXUSC76AST",
+          "price": "12026.00",
+          "compareAtPrice": "17180.00",
+          "image": {
+            "url": "https://cdn.shopify.com/s/files/1/0664/5370/0679/files/LEXUSC76AST-1.webp?v=1797332670"
+          },
+          "media": {
+            "nodes": [
+              {
+                "id": "gid://shopify/MediaImage/35568169222215"
+              }
+            ]
+          },
+          "gallery": {
+            "value": "[\"gid://shopify/MediaImage/35568169222215\",\"gid://shopify/MediaImage/35568169254983\",\"gid://shopify/MediaImage/35568169287751\"]",
+            "compareDigest": "e531f18862edac9917896d273dac2b39ee3d17ef94549e7e9ce067a0ccb23a4e"
+          }
+        }
+      ]
+    }
+  }
+]

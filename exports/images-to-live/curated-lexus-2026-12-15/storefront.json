@@ -1,0 +1,74 @@
+[
+  {
+    "sku": "LEXUSC55AST",
+    "url": "https://vipbags.com/products/vip-lexus-55-cabin-ast?variant=50655663161415",
+    "cc": 200,
+    "first": "//vipbags.com/cdn/shop/files/LEXUSC55AST-curated-1.webp?v=1797344882&width=320",
+    "card": true,
+    "status": 429,
+    "files": [
+      "LEXUSC55AST-curated-1.webp",
+      "LEXUSC55AST-curated-2.webp",
+      "LEXUSC55AST-curated-3.webp"
+    ],
+    "rendered": [
+      false,
+      false,
+      false
+    ],
+    "inSource": [
+      false,
+      false,
+      false
+    ],
+    "placeholder": false
+  },
+  {
+    "sku": "LEXUSC66AST",
+    "url": "https://vipbags.com/products/vip-lexus-66-medium-ast?variant=50655663292487",
+    "cc": 200,
+    "first": "//vipbags.com/cdn/shop/files/LEXUSC66AST-curated-1.webp?v=1797344891&width=320",
+    "card": true,
+    "status": 200,
+    "files": [
+      "LEXUSC66AST-curated-1.webp",
+      "LEXUSC66AST-curated-2.webp",
+      "LEXUSC66AST-curated-3.webp"
+    ],
+    "rendered": [
+      true,
+      true,
+      true
+    ],
+    "inSource": [
+      true,
+      true,
+      true
+    ],
+    "placeholder": false
+  },
+  {
+    "sku": "LEXUSC76AST",
+    "url": "https://vipbags.com/products/vip-lexus-76-large-ast?variant=50655663456327",
+    "cc": 200,
+    "first": "//vipbags.com/cdn/shop/files/LEXUSC76AST-1.webp?v=1797332670&width=320",
+    "card": true,
+    "status": 429,
+    "files": [
+      "LEXUSC76AST-1.webp",
+      "LEXUSC76AST-2.webp",
+      "LEXUSC76AST-3.webp"
+    ],
+    "rendered": [
+      false,
+      false,
+      false
+    ],
+    "inSource": [
+      false,
+      false,
+      false
+    ],
+    "placeholder": false
+  }
+]

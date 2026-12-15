@@ -1,0 +1,38 @@
+[
+  {
+    "sku": "LEXUSC55AST",
+    "status": 200,
+    "title": "Buy VIP Lexus 55 Cabin AST Online in India | Luggage | VIP",
+    "files": [
+      true,
+      true,
+      true
+    ],
+    "first": "https://vipbags.com/cdn/shop/files/LEXUSC55AST-curated-1.webp?v=1797344882&width=832",
+    "placeholder": false
+  },
+  {
+    "sku": "LEXUSC66AST",
+    "status": 200,
+    "title": "Buy VIP Lexus 66 Medium AST Online in India | Luggage | VIP",
+    "files": [
+      true,
+      true,
+      true
+    ],
+    "first": "https://vipbags.com/cdn/shop/files/LEXUSC66AST-curated-1.webp?v=1797344891&width=832",
+    "placeholder": false
+  },
+  {
+    "sku": "LEXUSC76AST",
+    "status": 200,
+    "title": "Buy VIP Lexus 76 Large AST Online in India | Luggage | VIP",
+    "files": [
+      true,
+      true,
+      true
+    ],
+    "first": "https://vipbags.com/cdn/shop/files/LEXUSC76AST-1.webp?v=1797332670&width=832",
+    "placeholder": false
+  }
+]
