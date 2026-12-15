@@ -49,19 +49,21 @@ Klique preview: see `Product URL` on rows 116-117.
       to the **existing** Draft with `Image Upload` (not `Upload`).
 - [ ] Take Klique live once images are in (capacity 31 L is already set).
 
-## To-do: Savoy Paris batch (parked 11 Dec, not started)
+## Savoy Paris batch (11 Dec plan, 15 Dec status)
+
+The first 18 SKUs across nine Montre, Marais and Concorde products [went live on 15 December](savoy-online-store-launch-2026-12-15.md). Their Savoy Paris master-sheet rows were verified. Check the current status of the remaining 30 before starting another batch.
 
 Source: the updated `Listing data - SP.xlsx` on Drive (file id `1TYAqG74M4bnJOyNLL3uSbOgKQFtKrX9w`, tab `New`).
-It holds the 8 VIP SKUs above plus **48 Savoy Paris SKUs**. The master **Savoy Paris** tab is still empty.
+It holds the 8 VIP SKUs above plus **48 Savoy Paris SKUs**.
 
-- [ ] Add the 48 rows to the **Savoy Paris** tab (not the VIP tab). Ranges: Montre (8), Marais (8), Concorde (2),
-      Orsay (6), Eiffel (6), Madeleine (6), Rivoli (6), Sienne (6).
+- [x] First 18 rows verified in the **Savoy Paris** tab: Montre (8), Marais (8), Concorde (2).
+- [ ] Check the remaining 30 rows: Orsay (6), Eiffel (6), Madeleine (6), Rivoli (6), Sienne (6).
 - [ ] Prices: file has MRP = LP (no discount) for every Savoy row; confirm that is intended before upload.
 - [ ] Ask the client to fix before upload: **Orsay** Medium and Large titles are swapped against the SKU colour
       (`ORSISTMDBLS` is titled "Poseidon", `ORSISTMDPSD` is titled "Blue Surf", same for `...LG...`);
       **Sienne** Grey / Deep Dive are swapped the same way (`SIENEW58DDE` is titled "Grey").
 - [ ] Capacity for the Savoy rows is in the file (e.g. Montre 45 / 69 / 103 L); check it against the dimensions first.
-- [ ] Then: images, `Upload` pilot, QA, go live (Savoy template suffix `savoy-paris`).
+- [ ] Then prepare images, upload through a Draft-only path and verify every SKU. Share Shopify preview links and publish after explicit approval (Savoy template suffix `savoy-paris`).
 
 ## Internal QC fixes (11 Dec, Shock Edge, live)
 

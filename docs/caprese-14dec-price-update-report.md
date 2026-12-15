@@ -4,6 +4,8 @@
 
 3,005 highlighted rows: **1,047 updated**, **1,937 already correct**, **21 held** (duplicate SKU), **0 MRP changes**. Read-back after the run: **2,984 OK, 0 mismatch**.
 
+The operator later confirmed manual completion of all 21 held rows. The counts above describe the automated run and its read-back. See the [VIP Ops handover](handover/2026-12-15-vip-ops.md) for the open pricing follow-ups.
+
 ## Source
 
 - File: `CAPRESE shopify-products-export-2026-12-14- disc (2).xlsx` (the `(3)` file has the same SKUs), sheet `Products Export`, header row 3, 3,005 data rows.
@@ -35,7 +37,7 @@
 
 `SGCLAYSMBRN` (Caprese Clayton Sling Small) keeps MRP **1,999**: the 11-Dec sheet had 1,999 and Shopify was updated later. With 40% off, its price (1,199.40) was already correct, so no change was made.
 
-## Held rows (21) - need a decision
+## Rows held during the automated run (21)
 
 Each SKU is shared by two products (base + size version), so a price update by SKU could hit the wrong product. Both products carry the same MRP and the same revised price:
 
@@ -52,12 +54,12 @@ Each SKU is shared by two products (base + size version), so a price update by S
 | LPBRSMDPBL | Braxton Laptop Sleeve + Medium |
 | SGSCRSMBYW | Scarlet Sling + Small - **already at the revised price** |
 
-Of the 21 rows, 19 still need the price change and 2 are already correct. Updating both products per SKU would cover 20 products. Awaiting the user's decision.
+At the time of the run, 19 of the 21 rows needed a price change and 2 already matched. The operator confirmed completion of the manual follow-up. The automated read-back did not cover those rows.
 
-## Not done
+## Open follow-up
 
-- Master sheet (Caprese tab) sync - awaiting go-ahead.
-- Duplicate-SKU rows - awaiting a decision.
+- Master sheet (Caprese tab) sync for the revised discounts is awaiting go-ahead.
+- The later run moved `HORAYMDBLK`, `SGOMNSMMMS` and `TEOSTLGBLK` from 40% to 60% off and `SLBASSMCRD` from 40% to 70% off. Confirm which discounts apply before syncing the affected prices.
 
 ## Undo
 

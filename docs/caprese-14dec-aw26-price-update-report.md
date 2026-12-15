@@ -5,7 +5,9 @@
 **Scope:** all `531` Caprese `AW26` / `AW 26` rows (`277` `AW 26`, `250` `AW26`, `4` `AW26 `)
 **Rule:** Shopify price = **`New SP (40% off)` (column BL, `round(MRP * 0.60, 2)`)**. Shopify compare-at price = **`MRP` (column J)**.
 **Method:** updated directly on Shopify via Admin API (`productVariantsBulkUpdate`). `3`-SKU pilot on Active SKUs first, then remaining `357` SKUs, followed by read-back verification of all `481` Shopify variants and live refresh of `Web SP`, `Web Status`, and `Web == New?` in `Caprese - AW 26 PriceCheck`.
-**Master sheet (`VIP D2C - Productsheet`):** intentionally **not** touched per user instruction.
+**Master sheet (`VIP D2C - Productsheet`):** Shopify pricing ran first. The Caprese tab was synced and verified later on 14 December, as recorded below.
+
+**15 December follow-up:** [17 SKUs published after Draft review](caprese-aw26-draft-review-2026-12-15.md), including 16 from the missing list below and the existing Noa Draft. The operator reported 33 SKUs awaiting requested client images. See the [handover](handover/2026-12-15-vip-ops.md#waiting-on) for the remaining count reconciliation.
 
 ## Result
 
@@ -41,9 +43,9 @@
 2. **`36` `DRAFT` SKUs updated:** Prices were updated to `40%` off `MRP` in Shopify Draft state; check readiness/images before publishing.
 3. **`50` SKUs not on Shopify:** Confirm with client whether these `50` SKUs are still pending upload or excluded.
 
-## Not done
+## Master-sheet sync and outstanding work on 14 December
 
-### Not on Shopify (`50` SKUs)
+### Missing from Shopify at the time of the price run (`50` SKUs)
 `SGCLAYSMDBE`, `TECLAYMDBRN`, `TECLAYMDOLV`, `TECLAYSMBLK`, `TECLAYSMBRN`, `TECLAYSMDBE`, `TECLAYSMOLV`, `CHBLISMDBLK`, `CHBLISMDMRN`, `CHPRMSMDBLK`, `CHPRMSMDGLD`, `CHPRMSMDMRN`, `SLLUNLGBLK`, `SLLUNLGBRN`, `SLLUNLGBGE`, `TELULPLGBLK`, `CSBLALGAOT`, `CSBLALGMUS`, `CSBLALGTAN`, `CSBRULGBGE`, `CSBRULGBLK`, `CSBRULGOGN`, `SGKALGBLK`, `SGKALGBSH`, `SGKALGTAN`, `TEKALGBLK`, `TEKALGBSH`, `TEKALGTAN`, `TEKAIMDBLK`, `TEKAMDBSH`, `TEKAMDTAN`, `WTKAZALGBSH`, `WTKAZALGTAN`, `WTKAZAMDBLK`, `WTKAZAMDBSH`, `WTKAZAMDTAN`, `SLLIVMDBGE`, `SLLIVMDBSH`, `SLLIVMDTAN`, `TELIVLGBGE`, `TELIVLGBSH`, `TELIVLGTAN`, `SLNAALGBSH`, `SLNAALGTAN`, `SLNAAMDBSH`, `SLNAAMDTAN`, `SGNAAMDBSH`, `SGNAAMDTAN`, `TENAALGBSH`, `TENAALGTAN`
 
 ### Master Sheet (`VIP D2C - Productsheet` -> `Caprese` tab)

@@ -12,8 +12,11 @@ This folder is the preserved knowledge base for continuing work in a new Claude 
 | [TECHNICAL_CONTEXT.md](TECHNICAL_CONTEXT.md) | Stack, code layout, env config, integrations, commands |
 | [DECISIONS_AND_RULES.md](DECISIONS_AND_RULES.md) | Rules, decisions and lessons that must be followed |
 | [CURRENT_STATUS.md](CURRENT_STATUS.md) | Release and QA status through 15 December 2026, with earlier follow-ups |
+| [15 December VIP Ops handover](handover/2026-12-15-vip-ops.md) | Verified releases, open decisions and client dependencies |
 
-## 15 December 2026 catalog updates
+## 14–15 December 2026 catalog updates
+
+- Caprese [AW26 pricing and master-sheet sync](caprese-14dec-aw26-price-update-report.md) and [wider revised discounts](caprese-14dec-price-update-report.md).
 
 - Caprese AW26 preview review, workbook price reconciliation, release, zero-stock check and master-sheet verification. [AW26 release record](caprese-aw26-draft-review-2026-12-15.md)
 - Caprese gallery and thumbnail corrections. [Clayton Tote Medium](caprese-clayton-tote-medium-gallery-2026-12-15.md) · [Promise Clutch Medium Gold](caprese-promise-clutch-gold-framing-2026-12-15.md)

@@ -1,8 +1,10 @@
 # Catalog operations status through 15 December 2026
 
+See the [VIP Ops handover](handover/2026-12-15-vip-ops.md) for the next checks and client dependencies.
+
 ## Verified on 15 December 2026
 
-- Caprese AW26 released 17 SKUs across eight listings at the approved 40% discount. The 17 Caprese master-sheet rows were updated and verified. Shopify reported zero stock for the released SKUs. [AW26 release record](caprese-aw26-draft-review-2026-12-15.md)
+- Caprese AW26 released 17 SKUs across eight listings at the approved 40% discount. This covered 16 SKUs from the original missing list and the existing Noa Draft. The 17 Caprese master-sheet rows were updated and verified. Shopify reported zero stock for the released SKUs. [AW26 release record](caprese-aw26-draft-review-2026-12-15.md)
 - The Clayton Tote Medium gallery and thumbnails were corrected for all four colours. The Promise Clutch Medium Gold first gallery image and swatch use the aligned straight-on photo. [Clayton Tote Medium](caprese-clayton-tote-medium-gallery-2026-12-15.md) · [Promise Clutch Medium Gold](caprese-promise-clutch-gold-framing-2026-12-15.md)
 - Savoy Paris launched nine products covering 18 colour SKUs. Shopify publication and the 18 master-sheet rows were verified. [Savoy Paris launch](savoy-online-store-launch-2026-12-15.md)
 
@@ -13,11 +15,17 @@
 - VIP 10 Dec: Shock Edge Cabin / Medium / Large live (capacity 45/69/103 L set); Klique created as Draft ([vip-10dec-todo.md](vip-10dec-todo.md)).
 - Caprese 9 Dec images processed (85 images); see [caprese-9dec-todo.md](caprese-9dec-todo.md).
 
+## Open from the 14–15 December work
+
+- **Caprese AW26 uploads:** 33 SKUs were reported as awaiting images already requested from the client. Reconcile that list against the 34 rows from the 14 December missing list outside the 15 December release. Noa was also released, leaving 35 of the 36 priced Drafts from the 14 December check to recheck. [Handover](handover/2026-12-15-vip-ops.md)
+- **Caprese revised discounts:** The operator completed the 21 shared-SKU rows manually. Approval for the broader master-sheet sync and the AW26 pricing confirmations remain open in the [handover](handover/2026-12-15-vip-ops.md#open).
+- **Savoy Paris:** Confirm the five capacity or measurement discrepancies identified in the [final readiness report](savoy-launch-readiness-final-2026-12-15.md#capacity-confirmations). Check the current status of the 30 SKUs from the original plan outside the verified launch.
+
 ## Product follow-ups recorded on 11 December 2026
 - **Klique** (Draft, ID 9275153809479) was awaiting images. Use the [preview review workflow](AUTOMATION_RULES_AND_FEATURES.md#review-drafts-before-publishing) when the images arrive.
 - Tablet sleeve for Cabin and Klique: ask VIP.
 - The earlier Savoy intake plan covered 48 SKUs and flagged swapped Orsay and Sienne colour titles, pricing and capacity checks. The verified 15 December launch covered the 18 colour SKUs listed in the launch record above.
-- Rename live Shock Edge products and Klique to drop first colour from title; check Medium/Large weight with VIP.
+- Check Klique’s title and confirm Shock Edge Medium/Large weights with VIP. The live Shock Edge titles are already colour-neutral. [VIP to-do](vip-10dec-todo.md)
 - Caprese: Betty (fix handle and pocket value, then Image Upload), Indiana (paste description, then Image Upload), Alison (no images; report to Caprese). Verify Rachyl/Betty status.
 
 ## Tool follow-ups recorded on 11 December 2026
