@@ -16,6 +16,12 @@ Catalog operations use the `vip-*` skills from the separate `vip-ops-skills` rep
 - `vip-daily-product-update-report`: the daily product update text and a links file. Read only.
 - `vip-session-handover`: handover notes in `docs/handover/`; read them at the start of a session.
 
+## Shopify draft review before publishing
+
+- Create new Shopify products as Draft and keep existing Draft products in Draft when adding variants or images for review.
+- Use a draft-only upload path. Any workflow that automatically makes the product Active or publishes it must wait until review is approved.
+- Verify every requested SKU in Shopify and provide the Shopify-generated preview links for review. Publish only after the user explicitly approves the reviewed products.
+
 ## Project skills (`.claude/skills/`)
 - `pdp-image-processing`: PDP Image Processing Rules (`1920x2400` 4:5 WebP, `<=200KB` standard / `<=100KB` lifestyle, `0.webp` / `1.webp` naming, Skybags background exception, Set of 2 / Set of 3 rules).
 - `vip-metafields-collections`: VIP Bags Shopify catalog schema, 98 metafield definitions (56 Product, 36 Variant, 6 Collection), 5 metaobject schemas, brand-wise template suffixes (`VIP` -> `""`, `Savoy` -> `savoy-paris`), 5 standard `Type` codes (`HL`, `SL`, `BP`, `DF`, `FS`), 22 Smart Collections, and 234 Custom Collections.
