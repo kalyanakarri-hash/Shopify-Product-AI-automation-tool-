@@ -11,7 +11,13 @@ This folder is the preserved knowledge base for continuing work in a new Claude 
 | [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) | What the tool is for, who uses it, business scope |
 | [TECHNICAL_CONTEXT.md](TECHNICAL_CONTEXT.md) | Stack, code layout, env config, integrations, commands |
 | [DECISIONS_AND_RULES.md](DECISIONS_AND_RULES.md) | Rules, decisions and lessons that must be followed |
-| [CURRENT_STATUS.md](CURRENT_STATUS.md) | Done / open work and next steps (as of 2026-12-11) |
+| [CURRENT_STATUS.md](CURRENT_STATUS.md) | Release and QA status through 15 December 2026, with earlier follow-ups |
+
+## 15 December 2026 catalog updates
+
+- Caprese AW26 preview review, workbook price reconciliation, release, zero-stock check and master-sheet verification. [AW26 release record](caprese-aw26-draft-review-2026-12-15.md)
+- Caprese gallery and thumbnail corrections. [Clayton Tote Medium](caprese-clayton-tote-medium-gallery-2026-12-15.md) · [Promise Clutch Medium Gold](caprese-promise-clutch-gold-framing-2026-12-15.md)
+- Savoy Paris Online Store publication and verified master-sheet updates. [Launch record](savoy-online-store-launch-2026-12-15.md) · [Final QA](savoy-final-qa-2026-12-15.md)
 
 ## Existing docs (not duplicated here)
 

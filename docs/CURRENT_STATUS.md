@@ -1,22 +1,26 @@
-# Current Status (as of 2026-12-11)
+# Catalog operations status through 15 December 2026
 
-Branch `perf/low-end-automation`; untracked `docs/caprese-9dec-updated-products.csv`. Details live in the plan files; this lists what matters.
+## Verified on 15 December 2026
 
-## Completed
+- Caprese AW26 released 17 SKUs across eight listings at the approved 40% discount. The 17 Caprese master-sheet rows were updated and verified. Shopify reported zero stock for the released SKUs. [AW26 release record](caprese-aw26-draft-review-2026-12-15.md)
+- The Clayton Tote Medium gallery and thumbnails were corrected for all four colours. The Promise Clutch Medium Gold first gallery image and swatch use the aligned straight-on photo. [Clayton Tote Medium](caprese-clayton-tote-medium-gallery-2026-12-15.md) · [Promise Clutch Medium Gold](caprese-promise-clutch-gold-framing-2026-12-15.md)
+- Savoy Paris launched nine products covering 18 colour SKUs. Shopify publication and the 18 master-sheet rows were verified. [Savoy Paris launch](savoy-online-store-launch-2026-12-15.md)
+
+## Completed through 11 December 2026
 - Live one-tab-per-brand sheet and Google service-account access (2026-12-09).
 - Caprese price re-pricing: 96 green SKUs pushed (2026-12-08).
-- Image Upload as safe re-check; Draft sync from sheet; Sheets quota handling; "Last Updated" timestamp; image size 1920x2400.
+- Added Image Upload rechecks, Draft sync from the sheet, Sheets quota handling, the `Last Updated` timestamp and 1920 × 2400 image sizing.
 - VIP 10 Dec: Shock Edge Cabin / Medium / Large live (capacity 45/69/103 L set); Klique created as Draft ([vip-10dec-todo.md](vip-10dec-todo.md)).
 - Caprese 9 Dec images processed (85 images); see [caprese-9dec-todo.md](caprese-9dec-todo.md).
 
-## Open: products
-- **Klique** (Draft, ID 9275153809479): needs images (none sent), then `Image Upload`, then go live.
+## Product follow-ups recorded on 11 December 2026
+- **Klique** (Draft, ID 9275153809479) was awaiting images. Use the [preview review workflow](AUTOMATION_RULES_AND_FEATURES.md#review-drafts-before-publishing) when the images arrive.
 - Tablet sleeve for Cabin and Klique: ask VIP.
-- **Savoy Paris batch (parked, not started)**: 48 SKUs from Drive file `1TYAqG74M4bnJOyNLL3uSbOgKQFtKrX9w` (tab `New`) to be added to the empty Savoy Paris tab. Client must fix swapped Orsay and Sienne colour titles; confirm MRP = LP; check capacity vs dimensions.
+- The earlier Savoy intake plan covered 48 SKUs and flagged swapped Orsay and Sienne colour titles, pricing and capacity checks. The verified 15 December launch covered the 18 colour SKUs listed in the launch record above.
 - Rename live Shock Edge products and Klique to drop first colour from title; check Medium/Large weight with VIP.
 - Caprese: Betty (fix handle and pocket value, then Image Upload), Indiana (paste description, then Image Upload), Alison (no images; report to Caprese). Verify Rachyl/Betty status.
 
-## Open: tool work
+## Tool follow-ups recorded on 11 December 2026
 - Duplicate guard on `Upload` (look up SKU first).
 - Capacity sanity check at upload; blank capacity must not block QA.
 - AI check wrong-colour on multi-colour products; gift-set size wording.

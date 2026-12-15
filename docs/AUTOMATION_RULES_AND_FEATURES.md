@@ -4,8 +4,16 @@ This page lists what the VIP Bags product automation tool does and the rules it 
 It is for the people who run the tool day to day. For sheet setup, see
 [MASTER_SHEET_SETUP.md](MASTER_SHEET_SETUP.md).
 
-In one line: **you mark rows in the Master Sheet; the tool creates or updates the products
-in Shopify, checks them, and makes them live only if every check passes.**
+The tool uses the Master Sheet to create, update and check products in Shopify.
+On the live store, review Shopify previews and obtain explicit approval before publishing new or updated Drafts.
+
+## Review Drafts before publishing
+
+1. Use a draft-only upload path to create new products and to add variants or images to existing Drafts. Keep rows at `Dont Upload` during review. A passing `Upload` or `Image Upload` run can automatically make a Draft Active and publish it to the Online Store.
+2. Read back each requested SKU in Shopify. Verify its price, variant thumbnail and gallery, then share the Shopify-generated preview links for review.
+3. After explicit approval, publish only the reviewed SKUs using the automation tool's Go Live workflow. Verify the approved variants on the Online Store and record their live URLs, statuses and Shopify product IDs in the brand tab of the master sheet.
+
+See the [project publishing rule](../AGENTS.md#shopify-draft-review-before-publishing) and the [Caprese AW26 release record](caprese-aw26-draft-review-2026-12-15.md).
 
 ---
 
@@ -48,8 +56,7 @@ in Shopify, checks them, and makes them live only if every check passes.**
 | **GO live** | Passed every check and is live on the store. |
 | **Not to take** | Failed at least one check. It stays a Draft, and the **Reason** column says why. |
 
-> ⚠️ **Upload always creates a new product.** Never set an existing product to Upload; it
-> would make a duplicate. For an existing product, use **Image Upload** or **Price Update**.
+> **Upload always creates a new product.** For an existing product, use **Image Upload** or **Price Update** when appropriate. Use the draft-only workflow above for edits awaiting preview approval.
 
 ---
 
@@ -90,16 +97,14 @@ in Shopify, checks them, and makes them live only if every check passes.**
 - **Process Images:** resizes and compresses raw images before uploading.
 
 ### No duplicate images
-- If a SKU **already has its images** on Shopify, Image Upload **skips** downloading and
-  uploading them again. It still re-checks the product and makes it live if it passes.
-  You can safely set a row back to *Image Upload* to re-check it.
+- If a SKU **already has its images** on Shopify, Image Upload skips the download and upload.
+  It still re-checks the product and can publish a Draft on a pass. Rerun Image Upload on reviewed Drafts after approval.
 - For a product with several colours, each colour's images are linked to that colour (its own
   gallery), so the store page can show that colour's photos when a shopper picks it.
 
 ### Caprese gallery rules
 1. The images must match the exact SKU, size and colour.
-2. **First image:** a clean front view of the product on its own. No model, tag, barcode or
-   feature callouts. If there isn't one, hold the SKU and note why.
+2. Use a clean, straight-on photo of the product on its own for each colour's first gallery image and variant thumbnail. Keep the product and any handles fully visible and align the framing across colours. Exclude models, tags, barcodes and feature callouts from the lead photo. Hold the SKU and record the reason if a suitable photo is missing.
 3. **Next, the product angles:** side, back, base, and open/inside. Remove duplicates and tight detail zooms.
 4. **Then one features image:** dimensions or callouts on a single product photo. Remove
    four-panel grids and other collages.

@@ -5,7 +5,7 @@
 An end-to-end AI catalog operations platform implementing and upgrading the **Shopify Bulk Product Upload Automation & Export Portal** blueprint with:
 
 1. **Automated Image Processing Pipeline (Point 3 Upgrade)** — Pulls raw images directly from **Google Drive**, **Microsoft OneDrive / SharePoint**, or direct URLs; validates resolution; standardizes aspect ratio to **1920×2400 (4:5)**; compresses to **WebP/JPEG** via `sharp`; auto-generates **SKU-based SEO filenames** and **Claude AI SEO Alt Text**; and uploads media directly to Shopify via Staged Uploads before/during Draft push.
-2. **Zero-Manual-QA Automated Verification & Go-Live Engine** — Completely eliminates manual QA testing. Immediately after Shopify Draft upload and Preview `Product URL` generation, the AI QA Engine fetches the product back from Shopify and compares **all content**, **pricing**, **compare-at pricing**, **processed images**, **preview URL**, **Unicommerce inventory boundary compliance**, and **Claude AI copy/quality checks** against the Unified Master Sheet:
+2. **Automated Verification & Go-Live Engine** — After Draft upload, the pipeline checks Shopify content, pricing, compare-at pricing, images and preview URL against the Master Sheet. It also checks the Unicommerce inventory boundary and runs the Claude copy review. The standard pipeline can publish on a QA pass. For live-store preview review, follow the [draft-only workflow](docs/AUTOMATION_RULES_AND_FEATURES.md#review-drafts-before-publishing) and wait for explicit approval before running a publishing workflow.
    - **PASS** → Automatically sets Sheet `Automation Status` = `GO live`, activates the product (`Product Status` = `Active`) & publishes to the Online Store channel, writes the live `Product URL`, and sends a **Slack Go-Live Alert**.
    - **FAIL** → Keeps the product in `Draft`, sets Sheet `Automation Status` = `Not to take`, writes itemized, coded reasons into the **`Reason`** column explaining *why* it could not go live, and dispatches an **Unpublished SKU Exception Report** to Slack + downloadable `.xlsx`.
 3. **Strict Unicommerce Inventory Boundary** — Stock/inventory is owned exclusively by Unicommerce. The upload automation **never** mutates inventory counts and guards against accidental stock columns in the Master Sheet. Stock visibility is strictly **read-only** inside the Export Portal.
@@ -13,7 +13,7 @@ An end-to-end AI catalog operations platform implementing and upgrading the **Sh
 
 ---
 
-## Upgraded End-to-End Automated Workflow
+## Standard pipeline behavior
 
 | Stage | Owner / Engine | Action & Automated Behavior | Master Sheet Transition |
 |---|---|---|---|
@@ -23,10 +23,10 @@ An end-to-end AI catalog operations platform implementing and upgrading the **Sh
 | **Step 3B** | **Automated Image Engine (`sharp` + Claude)** | Downloads from Google Drive / OneDrive, validates min resolution, standardizes 1920×2400 WebP/JPEG, generates SEO filename & AI Alt Text | Remains `Upload` |
 | **Step 4** | **Claude AI + Shopify GraphQL** | Normalizes title/handle/SEO to store conventions, uploads staged media, creates Draft product (zero inventory writes) | `Uploaded` (`Draft`) |
 | **Step 5** | **URL Generator** | Extracts Shopify Preview `Product URL` and writes it to the sheet | Populates `Product URL` |
-| **Step 6** | **Automated AI QA Engine (No Manual QA)** | Refetches product from Shopify; diffs title, description, vendor, type, SKU, **price**, **compare-at price**, media status, alt text, preview URL & AI copy gate vs Master Sheet | Automated Audit |
+| **Step 6** | **Automated AI QA Engine** | Refetches the Shopify product and checks its content, pricing, SKU, media and preview URL against the Master Sheet | Automated Audit |
 | **Step 7A** | **Auto Go-Live (QA Pass)** | Activates product (`ACTIVE`), publishes to Online Store, updates live `Product URL`, sends Slack Go-Live Alert | `GO live` (`Active`) |
 | **Step 7B** | **Auto Rejection & Reasons (QA Fail)** | Keeps `Draft`, writes categorized failure codes & reasons into `Reason` column explaining why it did not go live | `Not to take` (`Draft`, Populates `Reason`) |
-| **Step 8** | **Exception Report & Loop** | Sends Unpublished SKU Exception Report to Slack & Excel download; Ops fixes Master Sheet & resets to `Upload` | Fix & Reset to `Upload` |
+| **Step 8** | **Exception Report & Loop** | Reports exceptions in Slack and Excel. Ops corrects the Master Sheet and chooses a status based on whether the product exists in Shopify. | Fix and select status |
 
 ---
 

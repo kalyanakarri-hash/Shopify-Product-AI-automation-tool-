@@ -1,6 +1,7 @@
 # Decisions and Rules
 
 ## Operating rules
+- **Shopify Draft review precedes publication.** Use a draft-only upload path, verify the exact SKUs and share Shopify preview links. Run a publishing workflow only after explicit approval. The standard `Upload` and `Image Upload` pipeline can automatically publish on a QA pass. [Draft review workflow](AUTOMATION_RULES_AND_FEATURES.md#review-drafts-before-publishing)
 - **Never set an existing product to `Upload`**: it always runs `productCreate` and makes a duplicate. Use `Image Upload` or `Price Update`.
 - **Importing any file containing `Price Update` rows auto-starts the pipeline on live Shopify for every queued row of that brand.** Always import a small pilot file (about 3 SKUs) separately first, then the remainder.
 - **No Matrixify** (decided 2026-12-09): use this tool's own pipeline/scripts for Shopify checks, exports, imports. Ask the user if no path exists.
@@ -25,5 +26,5 @@ Sheets read quota is 60/min: the tool waits and retries, caches the header row, 
 ## Lessons learned
 - AI quality check sees the first colour for later colour rows on multi-colour products, giving false "wrong variant"/title mismatches. Manual override of the sheet status was needed (open tool fix).
 - QA title check accepts normalizer-shortened titles and the row's Colour word.
-- Image Upload re-run skips SKUs whose images already exist on Shopify (safe to repeat).
+- Image Upload skips uploading existing SKU images. The run can still publish Drafts that pass QA.
 - Price Update on a Draft keeps the row note and marks `Not to take` ("price updated; still Draft"), never `GO live`.

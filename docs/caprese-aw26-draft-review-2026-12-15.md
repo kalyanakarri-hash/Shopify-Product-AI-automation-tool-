@@ -33,6 +33,8 @@ The three Clayton colours moved into their existing live listings with their app
 
 Shopify reported zero inventory on the 17 released SKUs. The live Black Luna Laptop Tote and Olive Clayton Tote pages rendered their galleries, 40% discounts, and Out of Stock messages in Chrome.
 
+Follow-up storefront checks covered the [Clayton Tote Medium gallery and thumbnails](caprese-clayton-tote-medium-gallery-2026-12-15.md) and the [Promise Clutch Medium Gold front photo](caprese-promise-clutch-gold-framing-2026-12-15.md).
+
 ## Learnings
 
 - Keep product uploads and publication separate. The [project instructions](../AGENTS.md#shopify-draft-review-before-publishing) require Shopify preview review and explicit user approval before publishing.
