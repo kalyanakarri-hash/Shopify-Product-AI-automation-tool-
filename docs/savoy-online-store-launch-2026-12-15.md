@@ -30,10 +30,9 @@ The collection handover confirmed that Marais Rolling Tote was already in Savoy 
 
 Both decisions are closed. Any future change requires development testing and approval before deployment.
 
-## Client confirmations
+## Final listing decision
 
-- **Expander.** For both colours of Marais Medium and Large, the New tab says `Expandable = No` while Key Feature 7 lists a 3.5 cm expander. Confirm whether each size expands and by how much. The storefront holds back this claim for all four SKUs pending confirmation. [Sheet notes](https://docs.google.com/spreadsheets/d/1WZ8wYc48naDC2Q5qOe4xhsaCvg2uhf8Fb2facR0KnEg/edit?gid=1006#gid=1006&range=AE14:AE17)
-- **Capacity and dimensions.** For both colours of the five products below, confirm the listed litres and dimensions, including whether they refer to the same expansion state. The box volume is a cross-check calculated from height × length × width in centimetres divided by 1,000. [Launch readiness review](savoy-launch-readiness-final-2026-12-15.md#capacity-confirmations)
+Use the client’s New tab as supplied. Retain the listed capacities below and display the 3.5 cm expander feature alongside `Expandable = No` for both colours of Marais Medium and Large. The box volumes are reference calculations only. [Final verification](savoy-key-features-2026-12-16.md#final-listing-decision)
 
 | Product | Listed dimensions (cm) | Listed capacity | Calculated box volume |
 | --- | --- | ---: | ---: |

@@ -6,7 +6,7 @@ All 84 populated feature cells across 18 colour SKUs matched the New tab export 
 
 ## Browser verification
 
-VIP theme commit `d783ef1b` matches the section deployed to live theme `162415444039`. Chromium passed all 36 checks across nine products and two colours per product.
+The initial browser review covered VIP theme commit `d783ef1b` on live theme `162415444039`. Chromium passed all 36 checks across nine products and two colours per product.
 
 | Browser layout | Variants passed |
 | --- | ---: |
@@ -15,8 +15,10 @@ VIP theme commit `d783ef1b` matches the section deployed to live theme `16241544
 
 For each product, the tester opened and closed the accordion, switched colours and repeated the checks. The displayed text and order matched the expected list. The expanded content fit without clipping or horizontal overflow. Four mobile colour switches encountered a connection verification page and passed on individual retries.
 
-## Pending client confirmation
+## Final listing decision
 
-Both colours of Marais Medium and Large list a 3.5 cm expander while Expandable says No. The section suppresses that claim while the specification says No. QA notes in [AE14–AE17](https://docs.google.com/spreadsheets/d/1WZ8wYc48naDC2Q5qOe4xhsaCvg2uhf8Fb2facR0KnEg/edit?gid=1006#gid=1006&range=AE14:AE17) request confirmation.
+The approved listing displays the New tab as supplied. Both colours of Marais Medium and Large now show the 3.5 cm expander alongside `Expandable = No`. [VIP theme change](https://github.com/bombaydc/vip/commit/31307448)
+
+The four hold notes were removed. All 18 master-sheet rows matched the supplied capacity, Expandable and Key Feature 7 values. A fresh HTML check verified all 84 feature entries across the 18 variant URLs.
 
 The original and deployed copies of `sections/ui-savoy-pdp.liquid`, sheet note changes and storefront checks are under `data/runtime/savoy-features-2026-12-16/`. The local VIP theme checkout matches the deployed section.
