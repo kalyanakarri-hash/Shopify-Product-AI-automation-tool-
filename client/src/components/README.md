@@ -11,7 +11,7 @@ Feature view and UI components for the Shopify AI Catalog Automation & Export Po
 - `[LoginView.tsx:LoginView]`: Default-exported component `LoginView({ onLogin })` for email/password authentication via `POST /api/auth/login`.
 - `[MasterSheetView.tsx:MasterSheetView]`: Default-exported component `MasterSheetView(Props)` for multi-brand product sheet viewing, row creation/editing, inline status changes, CSV/XLSX import, Drive sheet generation, Shopify status sync, and per-SKU/per-brand pipeline triggers (`/api/sheet/*` endpoints).
 - `[PipelineDashboard.tsx:PipelineDashboard]`: Default-exported component `PipelineDashboard(Props)` for automation run controls, brand scope selection, auto-poll toggling, demo reset, run history, and Slack notification feed.
-- `[QAExceptionsView.tsx:QAExceptionsView]`: Default-exported component `QAExceptionsView(Props)` for inspecting QA pass/fail reports, viewing `Not to take` blocked SKUs, downloading exceptions (`GET /api/qa/exceptions/download`), and resetting failed SKUs to `Upload` (`PATCH /api/sheet/row/:brandId/:rowNumber/status`).
+- `[QAExceptionsView.tsx:QAExceptionsView]`: Default-exported component `QAExceptionsView(Props)` for inspecting QA pass/fail reports, viewing `Not to take` blocked SKUs, downloading exceptions (`GET /api/qa/exceptions/download`), and resetting failed SKUs to `Image Upload` for existing products or `Upload` for new products (`PATCH /api/sheet/row/:brandId/:rowNumber/status`).
 - `[SettingsView.tsx:SettingsView]`: Default-exported component `SettingsView(Props)` for configuring integration mode (`simulation` / `live`), Shopify/Claude/Slack/Google/MS Graph credentials (`/api/system/connection`, `/api/system/test-shopify`), brand sheets (`/api/brands/*`), and image/QA policies (`/api/system/config`).
 
 ## Invariants
@@ -22,13 +22,17 @@ Feature view and UI components for the Shopify AI Catalog Automation & Export Po
 - `[MasterSheetView.tsx:MasterSheetView]`: `canEdit` gates all write/run/import/sync actions and renders `automationStatus` as read-only text when false; new rows omit stock/inventory fields (stock is managed by Unicommerce).
 - `[PipelineDashboard.tsx:PipelineDashboard]`: `canRun` gates Auto-Poll toggle, Clear All Data, brand scope selector, Run Automation Pipeline, and Image Upload Mode; `selectedBrandScope` defaults to `'ALL'` and `skipImageProcessing` defaults to `true`.
 - `[QAExceptionsView.tsx:latestBySku]`: Deduplicates QA reports to the first occurrence per `sku`; `Reset to Upload & Re-Run QA` renders only when `!activeReport.passed && canEdit`.
-- `[SettingsView.tsx:canEdit]`: Guards `/api/system/connection` fetch and mode/config/brand mutations; blank secret fields serialize as `undefined`; brand deletion is disabled when `brands.length <= 1` and requires `window.confirm()`.
+- `[SettingsView.tsx:canEdit]`: Guards `/api/system/connection` fetch and mode/config/brand mutations; blank secret fields serialize as `undefined`; brand deletion is disabled when `brands.length <= 1` and requires confirmation in a ui-sdk alert dialog.
 
 ## Side Effects
 - Network requests via `apiFetch` and `downloadBlob` (from `../lib/api`) and direct `fetch` (`MasterSheetView.tsx:handleGenerateFromDrive`) to `/api/auth/*`, `/api/audit-logs/*`, `/api/admin/users/*`, `/api/export/*`, `/api/sheet/*`, `/api/qa/*`, `/api/brands/*`, and `/api/system/*`.
 - Browser file downloads via `downloadBlob` and temporary `<a download>` + `URL.createObjectURL` / `URL.revokeObjectURL` (`MasterSheetView.tsx:handleGenerateFromDrive`).
 - `localStorage` reads/writes via `setStoredToken` (`LoginView.tsx:handleSubmit`) and `localStorage.getItem` (`MasterSheetView.tsx:handleGenerateFromDrive`).
-- Debounced `setTimeout` (`220`ms) in `ExportPortalView.tsx` on filter changes, plus `window.alert()` / `window.confirm()` dialogs on errors or destructive confirmations.
+- Export filters and audit search use a 220 ms delay and discard obsolete responses. The shared ConfirmAction component handles QA and brand removal confirmations.
+
+## Shared UI
+
+MobileNavigation uses the ui-sdk drawer. Notifications uses its toaster. ViewBoundary offers a reload if a feature fails to render. Brand Sheets keeps the native row controls mounted while filtering and defers offscreen layout.
 
 ## Verification
 - Run: `npm run build:client`

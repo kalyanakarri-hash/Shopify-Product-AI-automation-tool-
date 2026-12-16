@@ -1,3 +1,5 @@
+import ConfirmAction from './ConfirmAction';
+import { Button } from '@ui-sdk/react/button';
 import React, { useMemo, useState } from 'react';
 import {
   CheckCircle2,
@@ -27,55 +29,58 @@ export default function QAExceptionsView({
   onRefresh,
   onRunSingleSku,
 }: Props) {
-  // Deduplicate to latest report per SKU
-  const latestBySku = useMemo(() => {
-    const map = new Map<string, QAReport>();
-    for (const r of reports) {
-      if (!map.has(r.sku)) map.set(r.sku, r);
+  const { latestBySku, bySku, failed, passed } = useMemo(() => {
+    const bySku = new Map<string, QAReport>();
+    const failed: QAReport[] = [];
+    const passed: QAReport[] = [];
+    for (const report of reports) {
+      if (bySku.has(report.sku)) continue;
+      bySku.set(report.sku, report);
+      (report.passed ? passed : failed).push(report);
     }
-    return Array.from(map.values());
+    return { latestBySku: Array.from(bySku.values()), bySku, failed, passed };
   }, [reports]);
 
   const [selectedSku, setSelectedSku] = useState<string>(
-    initialSelectedSku || latestBySku[0]?.sku || ''
+    initialSelectedSku || latestBySku[0]?.sku || '',
   );
   const [filterMode, setFilterMode] = useState<'ALL' | 'FAILED' | 'PASSED'>('ALL');
 
-  const activeReport =
-    latestBySku.find((r) => r.sku === selectedSku) || latestBySku[0] || null;
+  const activeReport = bySku.get(selectedSku) ?? latestBySku[0];
+  const filteredList =
+    filterMode === 'FAILED' ? failed : filterMode === 'PASSED' ? passed : latestBySku;
+  const blockedCount = useMemo(
+    () => sheetRows.filter((row) => row.automationStatus === 'Not to take').length,
+    [sheetRows],
+  );
 
-  const filteredList = latestBySku.filter((r) => {
-    if (filterMode === 'FAILED') return !r.passed;
-    if (filterMode === 'PASSED') return r.passed;
-    return true;
-  });
+  const existingProduct = Boolean(
+    activeReport &&
+      (activeReport.shopifyProductId ||
+        sheetRows.find(
+          (row) => row.brandId === activeReport.brandId && row.rowNumber === activeReport.rowNumber,
+        )?.shopifyProductId),
+  );
 
-  const blockedRows = sheetRows.filter((r) => r.automationStatus === 'Not to take');
-
-  // A product already in Shopify must be re-checked with "Image Upload": "Upload" always
-  // creates a new Shopify product, so it would duplicate it.
-  function existsInShopify(report: QAReport): boolean {
-    const row = sheetRows.find((r) => r.brandId === report.brandId && r.rowNumber === report.rowNumber);
-    return Boolean(report.shopifyProductId || row?.shopifyProductId);
+  function confirmationFor(report: QAReport) {
+    const { sku } = report;
+    return existingProduct
+      ? `Re-check ${sku}?\n\n` +
+          `This product already exists in Shopify, so the tool will use "Image Upload" (not "Upload"). ` +
+          `"Upload" always creates a new product and would make a duplicate.\n\n` +
+          `What will happen:\n` +
+          `• Images already on Shopify are not uploaded again.\n` +
+          `• If the product is still a Draft: price/MRP and title are set from the Master Sheet, and an empty description is filled.\n` +
+          `• QA runs again; if every check passes, the product goes LIVE.`
+      : `Upload ${sku} as a NEW Shopify product?\n\n` +
+          `"Upload" always creates a new product in Shopify. If this product already exists in Shopify ` +
+          `(for example, created by hand), this will make a DUPLICATE.\n\n` +
+          `QA runs straight away; if every check passes, the product goes LIVE.`;
   }
 
   async function resetAndRerun(report: QAReport) {
     const { brandId, rowNumber, sku } = report;
-    const exists = existsInShopify(report);
-    const automationStatus = exists ? 'Image Upload' : 'Upload';
-    const message = exists
-      ? `Re-check ${sku}?\n\n` +
-        `This product already exists in Shopify, so the tool will use "Image Upload" (not "Upload"). ` +
-        `"Upload" always creates a new product and would make a duplicate.\n\n` +
-        `What will happen:\n` +
-        `• Images already on Shopify are not uploaded again.\n` +
-        `• If the product is still a Draft: price/MRP and title are set from the Master Sheet, and an empty description is filled.\n` +
-        `• QA runs again; if every check passes, the product goes LIVE.`
-      : `Upload ${sku} as a NEW Shopify product?\n\n` +
-        `"Upload" always creates a new product in Shopify. If this product already exists in Shopify ` +
-        `(for example, created by hand), this will make a DUPLICATE.\n\n` +
-        `QA runs straight away; if every check passes, the product goes LIVE.`;
-    if (!window.confirm(message)) return;
+    const automationStatus = existingProduct ? 'Image Upload' : 'Upload';
     try {
       await apiFetch(`/api/sheet/row/${brandId}/${rowNumber}/status`, {
         method: 'PATCH',
@@ -89,28 +94,20 @@ export default function QAExceptionsView({
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+    <div className="view qa-view">
+      <div className="page-head">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">
-            Automated AI QA Inspector & Unpublished Exception Report
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Zero manual QA: inspects every product automatically after Preview URL generation —
-            comparing all Shopify content, pricing, processed media & compliance rules against the
-            Master Sheet, and listing exact reasons why blocked SKUs did not go live.
-          </p>
+          <h1>AI QA &amp; Exceptions</h1>
+          <p>Compare each SKU’s latest QA checks with the master sheet.</p>
         </div>
-        <button
+        <Button
           onClick={() =>
             downloadBlob('/api/qa/exceptions/download', {}, 'unpublished-sku-exceptions.xlsx')
           }
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-sm cursor-pointer shrink-0"
+          className="action"
         >
-          <Download className="w-4 h-4" />
-          Download Exception Report (.xlsx) ({blockedRows.length})
-        </button>
+          <Download size={15} /> Exception report (.xlsx) · {blockedCount} blocked rows
+        </Button>
       </div>
 
       {latestBySku.length === 0 ? (
@@ -123,13 +120,14 @@ export default function QAExceptionsView({
           </p>
         </div>
       ) : (
-        <div className="grid lg:grid-cols-12 gap-6">
+        <div className="grid lg:grid-cols-12 gap-4">
           {/* Left SKU Selector */}
           <div className="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
             <div className="p-3.5 border-b border-slate-200 flex items-center gap-1.5">
               {(['ALL', 'FAILED', 'PASSED'] as const).map((mode) => (
                 <button
                   key={mode}
+                  aria-pressed={filterMode === mode}
                   onClick={() => setFilterMode(mode)}
                   className={`flex-1 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                     filterMode === mode
@@ -140,20 +138,23 @@ export default function QAExceptionsView({
                   {mode === 'ALL'
                     ? `All (${latestBySku.length})`
                     : mode === 'FAILED'
-                    ? `Blocked (${latestBySku.filter((r) => !r.passed).length})`
-                    : `Live (${latestBySku.filter((r) => r.passed).length})`}
+                      ? `Blocked (${failed.length})`
+                      : `Live (${passed.length})`}
                 </button>
               ))}
             </div>
-            <div className="divide-y divide-slate-100 max-h-[600px] overflow-y-auto">
+            <div className="divide-y divide-slate-100 max-h-56 lg:max-h-[68vh] overflow-y-auto">
               {filteredList.map((rep) => {
                 const selected = activeReport?.sku === rep.sku;
                 return (
                   <button
                     key={rep.id}
+                    aria-pressed={selected}
                     onClick={() => setSelectedSku(rep.sku)}
                     className={`w-full text-left p-4 transition cursor-pointer ${
-                      selected ? 'bg-indigo-50/70 border-l-4 border-indigo-600' : 'hover:bg-slate-50'
+                      selected
+                        ? 'bg-indigo-50/70 border-l-4 border-indigo-600'
+                        : 'hover:bg-slate-50'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -190,7 +191,7 @@ export default function QAExceptionsView({
           {/* Right Detailed Check Matrix */}
           {activeReport && (
             <div className="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-              <div className="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div className="p-5 border-b border-slate-200 flex flex-col flex-wrap sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-mono text-sm font-bold text-slate-900">
@@ -203,7 +204,9 @@ export default function QAExceptionsView({
                           : 'bg-rose-100 text-rose-800'
                       }`}
                     >
-                      {activeReport.passed ? 'PASSED — AUTO PUBLISHED LIVE' : 'BLOCKED — NOT TO TAKE'}
+                      {activeReport.passed
+                        ? 'PASSED — AUTO PUBLISHED LIVE'
+                        : 'BLOCKED — NOT TO TAKE'}
                     </span>
                   </div>
                   <div className="text-sm font-semibold text-slate-700 mt-1">
@@ -218,15 +221,19 @@ export default function QAExceptionsView({
                 </div>
 
                 {!activeReport.passed && canEdit && (
-                  <button
-                    onClick={() => resetAndRerun(activeReport)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer shrink-0"
+                  <ConfirmAction
+                    key={`${activeReport.id}-${existingProduct}`}
+                    className="action primary"
+                    title={`Review automation for ${activeReport.sku}`}
+                    message={confirmationFor(activeReport)}
+                    confirm="Confirm and run QA"
+                    onConfirm={() => resetAndRerun(activeReport)}
                   >
-                    <RefreshCw className="w-3.5 h-3.5" />
-                    {existsInShopify(activeReport)
+                    <RefreshCw size={15} />
+                    {existingProduct
                       ? 'Re-Check Existing Product & Re-Run QA'
                       : 'Reset to Upload & Re-Run QA'}
-                  </button>
+                  </ConfirmAction>
                 )}
               </div>
 
@@ -240,8 +247,8 @@ export default function QAExceptionsView({
               >
                 <div className="font-bold mb-1">
                   {activeReport.passed
-                    ? 'Automated AI QA Executive Verdict (Approved for Go Live):'
-                    : 'Why This Product Did Not Go Live (Logged to Master Sheet):'}
+                    ? 'Approved for go-live'
+                    : 'Blocking reason in the master sheet'}
                 </div>
                 <p className="leading-relaxed">
                   {activeReport.passed ? activeReport.aiAuditNotes : activeReport.summaryReason}
@@ -250,7 +257,10 @@ export default function QAExceptionsView({
 
               {/* Granular Check-by-Check Table */}
               <div className="p-5 overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
+                <table
+                  aria-label="QA check results"
+                  className="min-w-[540px] w-full text-left border-collapse text-xs"
+                >
                   <thead>
                     <tr className="border-b border-slate-200 text-slate-500">
                       <th className="py-2 pr-3">Status</th>

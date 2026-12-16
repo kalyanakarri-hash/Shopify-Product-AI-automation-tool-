@@ -1,3 +1,5 @@
+import { Textarea } from '@ui-sdk/react/textarea';
+import { Button } from '@ui-sdk/react/button';
 import React, { useState } from 'react';
 import { ListChecks, Download } from 'lucide-react';
 import { apiFetch } from '../lib/api';
@@ -48,9 +50,15 @@ export default function SkuStatusChecker() {
         body: JSON.stringify({ skus: input }),
       });
       // Show problems first so they're easy to act on.
-      const order: Verdict[] = ['Not in Shopify', 'Draft', 'Active, not published', 'Archived', 'Live'];
+      const order: Verdict[] = [
+        'Not in Shopify',
+        'Draft',
+        'Active, not published',
+        'Archived',
+        'Live',
+      ];
       setResults(
-        [...res.results].sort((a, b) => order.indexOf(verdictOf(a)) - order.indexOf(verdictOf(b)))
+        [...res.results].sort((a, b) => order.indexOf(verdictOf(a)) - order.indexOf(verdictOf(b))),
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Check failed');
@@ -74,7 +82,7 @@ export default function SkuStatusChecker() {
           r.adminUrl,
         ]
           .map(esc)
-          .join(',')
+          .join(','),
       ),
     ];
     const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv' });
@@ -93,43 +101,44 @@ export default function SkuStatusChecker() {
   const skuCount = input.split(/[\s,;]+/).filter(Boolean).length;
 
   return (
-    <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+    <div className="panel checker">
       <div className="flex items-center gap-2">
         <ListChecks className="w-5 h-5 text-indigo-600" />
         <h2 className="text-sm font-bold text-slate-900">Check SKU status</h2>
       </div>
       <p className="text-xs text-slate-500">
-        Paste SKUs (one per line, or copy a column from Excel) to see which are live on the
-        store. Read-only — nothing in Shopify is changed.
+        Paste one SKU per line or copy a column from Excel. This check is read-only.
       </p>
 
-      <textarea
-        value={input}
-        onChange={(e) => setInput(e.target.value)}
-        rows={5}
-        placeholder={'HOMADMDCRD\nSGCHLMDBGE\n...'}
-        className="w-full text-xs font-mono border border-slate-300 rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-      />
+      <div className="checker-input">
+        <Textarea
+          aria-label="SKUs to check"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          rows={2}
+          placeholder={'HOMADMDCRD\nSGCHLMDBGE\n...'}
+          className="w-full text-xs font-mono border border-slate-300 rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        />
 
-      <div className="flex items-center gap-3">
-        <button
-          onClick={runCheck}
-          disabled={loading || skuCount === 0}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-semibold text-xs cursor-pointer"
-        >
-          {loading ? 'Checking...' : `Check ${skuCount || ''} SKU${skuCount === 1 ? '' : 's'}`}
-        </button>
-        {results && (
-          <button
-            onClick={downloadCsv}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold text-xs cursor-pointer"
+        <div className="actions">
+          <Button
+            onClick={runCheck}
+            disabled={loading || skuCount === 0}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-semibold text-xs cursor-pointer"
           >
-            <Download className="w-4 h-4" /> Download results (.csv)
-          </button>
-        )}
-        {error && <span className="text-xs text-rose-600">{error}</span>}
+            {loading ? 'Checking...' : `Check ${skuCount || ''} SKU${skuCount === 1 ? '' : 's'}`}
+          </Button>
+          {results && (
+            <button
+              onClick={downloadCsv}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold text-xs cursor-pointer"
+            >
+              <Download className="w-4 h-4" /> Download results (.csv)
+            </button>
+          )}
+          {error && <span className="text-xs text-rose-600">{error}</span>}
+        </div>
       </div>
-
       {results && (
         <>
           <div className="flex flex-wrap gap-2 text-xs">
@@ -158,12 +167,19 @@ export default function SkuStatusChecker() {
                     <tr key={r.sku} className="border-t border-slate-100">
                       <td className="p-2 font-mono">{r.sku}</td>
                       <td className="p-2">
-                        <span className={`px-2 py-0.5 rounded-full border ${VERDICT_STYLE[v]}`}>{v}</span>
+                        <span className={`px-2 py-0.5 rounded-full border ${VERDICT_STYLE[v]}`}>
+                          {v}
+                        </span>
                       </td>
                       <td className="p-2 text-slate-700">{r.title || '—'}</td>
                       <td className="p-2">
                         {r.adminUrl ? (
-                          <a href={r.adminUrl} target="_blank" rel="noreferrer" className="text-indigo-600 hover:underline">
+                          <a
+                            href={r.adminUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-indigo-600 hover:underline"
+                          >
                             Open
                           </a>
                         ) : (

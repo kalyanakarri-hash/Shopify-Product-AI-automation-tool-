@@ -1,4 +1,14 @@
-import React, { useState } from 'react';
+import { Button } from '@ui-sdk/react/button';
+import {
+  Dialog,
+  DialogBackdrop,
+  DialogContent,
+  DialogTitle,
+  DialogClose,
+} from '@ui-sdk/react/dialog';
+import { FileInput, FileInputTrigger } from '@ui-sdk/react/file-input';
+import { Menu, MenuTrigger, MenuContent, MenuItem } from '@ui-sdk/react/menu';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   Plus,
   Upload as UploadIcon,
@@ -9,7 +19,7 @@ import {
   X,
   Image as ImageIcon,
   FileSpreadsheet,
-  Layers,
+  ChevronDown,
   Download,
   RefreshCw,
 } from 'lucide-react';
@@ -61,6 +71,200 @@ const EMPTY_ROW: Partial<MasterSheetRow> = {
   imageSources: [],
   automationStatus: 'Upload',
 };
+
+const inr = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const statuses = [
+  'ALL',
+  'Upload',
+  'Image Upload',
+  'Price Update',
+  'GO live',
+  'Not to take',
+  'Uploaded',
+  'Dont Upload',
+] as const;
+
+interface CellProps extends Pick<Props, 'canEdit' | 'onRunSingleSku' | 'onInspectSkuQA'> {
+  row: MasterSheetRow;
+  openEditor: (row: MasterSheetRow) => void;
+  handleStatusChange: (brand: string, row: number, status: AutomationStatus) => void;
+}
+
+const SheetCells = React.memo(function SheetCells({
+  row,
+  canEdit,
+  openEditor,
+  handleStatusChange,
+  onRunSingleSku,
+  onInspectSkuQA,
+}: CellProps) {
+  return (
+    <>
+      <td className="px-2 py-2 whitespace-nowrap">
+        <span className="text-xs text-slate-600">{row.brandName}</span>
+        <div className="font-mono font-bold text-slate-900 whitespace-normal break-all">
+          {row.sku}
+        </div>
+        <div className="text-xs text-slate-400">Row #{row.rowNumber}</div>
+      </td>
+      <td className="px-2 py-2 max-w-[230px]">
+        <div className="font-semibold text-slate-900">{row.title}</div>
+        <div className="text-xs text-slate-500 mt-0.5">
+          {row.vendor} • {row.productType}
+        </div>
+        <div className="text-xs muted line-clamp-2">{row.description || '(Empty description)'}</div>
+      </td>
+      <td className="px-2 py-2 whitespace-nowrap">
+        <div className="font-bold text-slate-900">₹{inr.format(Number(row.price))}</div>
+        {row.compareAtPrice ? (
+          <div
+            className={`text-xs ${
+              row.compareAtPrice < row.price
+                ? 'text-rose-600 font-bold'
+                : 'text-slate-400 line-through'
+            }`}
+          >
+            MRP: ₹{inr.format(Number(row.compareAtPrice))}
+          </div>
+        ) : null}
+      </td>
+      <td className="px-2 py-2">
+        <div className="inline-flex items-center gap-1 px-2 py-1 rounded bg-slate-100 text-slate-700 font-medium">
+          <ImageIcon className="w-3 h-3" />
+          {row.imageSources.length} link{row.imageSources.length === 1 ? '' : 's'}
+        </div>
+      </td>
+      <td className="px-2 py-2 whitespace-nowrap">
+        {canEdit ? (
+          <select
+            aria-label={`Automation status for ${row.sku}`}
+            value={row.automationStatus}
+            onChange={(e) =>
+              handleStatusChange(row.brandId, row.rowNumber, e.target.value as AutomationStatus)
+            }
+            className={`text-xs font-semibold px-2.5 py-1 rounded-full border cursor-pointer ${STATUS_BADGE[row.automationStatus]}`}
+          >
+            <option value="Dont Upload">Dont Upload</option>
+            <option value="Upload">Upload</option>
+            <option value="Image Upload">Image Upload</option>
+            <option value="Price Update">Price Update</option>
+            <option value="Uploaded">Uploaded</option>
+            <option value="GO live">GO live</option>
+            <option value="Not to take">Not to take</option>
+          </select>
+        ) : (
+          <span
+            className={`inline-block text-xs font-semibold px-2.5 py-1 rounded-full border ${STATUS_BADGE[row.automationStatus]}`}
+          >
+            {row.automationStatus}
+          </span>
+        )}
+      </td>
+      <td className="px-2 py-2 max-w-[260px]">
+        {row.reason ? (
+          <div className="text-xs text-rose-700 leading-snug">
+            <div className="flex items-center gap-1 font-bold mb-0.5">
+              <AlertTriangle className="w-3 h-3 shrink-0" />
+              Blocked:
+            </div>
+            {row.reason}
+            <button
+              aria-label={`View QA Details for ${row.sku}`}
+              onClick={() => onInspectSkuQA(row.sku)}
+              className="block mt-1 text-indigo-700 font-semibold underline cursor-pointer"
+            >
+              View QA Details
+            </button>
+          </div>
+        ) : (
+          <span className="text-slate-400">—</span>
+        )}
+      </td>
+      <td className="px-2 py-2 max-w-[210px]">
+        {row.productUrl ? (
+          <a
+            href={row.productUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center gap-1 text-indigo-600 hover:underline font-mono text-xs truncate"
+            title={row.productUrl}
+          >
+            <ExternalLink className="w-3 h-3 shrink-0" />
+            <span className="truncate">{row.productUrl}</span>
+          </a>
+        ) : (
+          <span className="text-slate-500" title="Not generated yet">
+            —
+          </span>
+        )}
+      </td>
+      <td className="px-2 py-2 whitespace-nowrap">
+        {row.productStatus ? (
+          <span
+            className={`px-2 py-0.5 rounded text-xs font-bold ${
+              row.productStatus === 'Active'
+                ? 'bg-emerald-100 text-emerald-800'
+                : 'bg-amber-100 text-amber-800'
+            }`}
+          >
+            {row.productStatus}
+          </span>
+        ) : (
+          <span className="px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-500">
+            Not Uploaded
+          </span>
+        )}
+      </td>
+      {canEdit && (
+        <td className="px-2 py-2 text-right whitespace-nowrap space-x-1.5">
+          <button
+            aria-label={`Fix / Edit ${row.sku}`}
+            onClick={() => openEditor(row)}
+            className="inline-flex items-center gap-1 px-1.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold cursor-pointer"
+          >
+            <Edit3 className="w-3 h-3" />
+            Fix / Edit
+          </button>
+          <button
+            aria-label={`Run ${row.sku}`}
+            data-agent-confirm="Run automation for this SKU"
+            onClick={() => onRunSingleSku(row.sku)}
+            title="Run Image Processing, Shopify Upload & Automated QA for this SKU"
+            className="inline-flex items-center gap-1 px-1.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold cursor-pointer"
+          >
+            <Play className="w-3 h-3 fill-current" />
+            Run
+          </button>
+        </td>
+      )}
+    </>
+  );
+});
+
+const SheetRows = React.memo(function SheetRows({
+  brandRows,
+  filterStatus,
+  canEdit,
+  openEditor,
+  handleStatusChange,
+  onRunSingleSku,
+  onInspectSkuQA,
+}: Omit<CellProps, 'row'> & { brandRows: MasterSheetRow[]; filterStatus: string }) {
+  return (
+    <tbody className="divide-y divide-slate-100">
+      {brandRows.map((row) => (
+        <tr
+          key={`${row.brandId}-${row.rowNumber}-${row.sku}`}
+          hidden={filterStatus !== 'ALL' && row.automationStatus !== filterStatus}
+        >
+          <SheetCells
+            {...{ row, canEdit, openEditor, handleStatusChange, onRunSingleSku, onInspectSkuQA }}
+          />
+        </tr>
+      ))}
+    </tbody>
+  );
+});
 
 export default function MasterSheetView({
   rows,
@@ -129,7 +333,7 @@ export default function MasterSheetView({
       URL.revokeObjectURL(url);
 
       setImportBanner(
-        `Generated Master Sheet "${filename}" from Drive (${totalSkus} SKU folders found, ${matchedSkus} matched with client data). Review & import it to start automation!`
+        `Generated Master Sheet "${filename}" from Drive (${totalSkus} SKU folders found, ${matchedSkus} matched with client data). Review & import it to start automation!`,
       );
       setDriveModalOpen(false);
       setDriveListingFile(null);
@@ -155,7 +359,7 @@ export default function MasterSheetView({
         }),
       });
       setImportBanner(
-        `Synced with live Shopify: ${res.syncedLive} product(s) confirmed GO live (Active + Live URL), ${res.syncedDraft} Draft(s), ${res.clearedFalseActive} stale un-uploaded status cleared.`
+        `Synced with live Shopify: ${res.syncedLive} product(s) confirmed GO live (Active + Live URL), ${res.syncedDraft} Draft(s), ${res.clearedFalseActive} stale un-uploaded status cleared.`,
       );
       onRefresh();
     } catch (err) {
@@ -171,38 +375,52 @@ export default function MasterSheetView({
         ? `?brandId=${encodeURIComponent(selectedBrandId)}`
         : '';
     const brandName = activeBrandObj ? activeBrandObj.name.replace(/\s+/g, '_') : 'All_6_Brands';
-    downloadBlob(
-      `/api/sheet/export-updated${query}`,
-      {},
-      `${brandName}-Updated-MasterSheet.xlsx`
-    );
+    downloadBlob(`/api/sheet/export-updated${query}`, {}, `${brandName}-Updated-MasterSheet.xlsx`);
   }
 
-  const brandRows =
-    selectedBrandId === 'ALL' ? rows : rows.filter((r) => r.brandId === selectedBrandId);
-  const filtered =
-    filterStatus === 'ALL'
-      ? brandRows
-      : brandRows.filter((r) => r.automationStatus === filterStatus);
+  const { brandRows, totals, counts } = useMemo(() => {
+    const brandRows: MasterSheetRow[] = [];
+    const totals = new Map<string, { rows: number; upload: number }>();
+    const counts = new Map<string, number>();
+    for (const row of rows) {
+      const total = totals.get(row.brandId) ?? { rows: 0, upload: 0 };
+      total.rows++;
+      if (row.automationStatus === 'Upload') total.upload++;
+      totals.set(row.brandId, total);
+      if (selectedBrandId === 'ALL' || row.brandId === selectedBrandId) {
+        brandRows.push(row);
+        counts.set(row.automationStatus, (counts.get(row.automationStatus) ?? 0) + 1);
+      }
+    }
+    return { brandRows, totals, counts };
+  }, [rows, selectedBrandId]);
+  const readyCount =
+    (counts.get('Upload') ?? 0) +
+    (counts.get('Image Upload') ?? 0) +
+    (counts.get('Price Update') ?? 0);
+  const table = React.useRef<HTMLDivElement>(null);
 
   const activeBrandObj = brands.find((b) => b.id === selectedBrandId) || null;
 
-  function openEditor(row?: MasterSheetRow) {
-    if (row) {
-      setEditingRow({ ...row });
-      setImageText(row.imageSources.join('\n'));
-      setTagsText(row.tags.join(', '));
-    } else {
-      const defaultBrand = activeBrandObj || brands[0];
-      setEditingRow({
-        ...EMPTY_ROW,
-        brandId: defaultBrand?.id || 'brand-1',
-        vendor: defaultBrand?.defaultVendor || '',
-      });
-      setImageText('');
-      setTagsText('');
-    }
-  }
+  const openEditor = useCallback(
+    (row?: MasterSheetRow) => {
+      if (row) {
+        setEditingRow({ ...row });
+        setImageText(row.imageSources.join('\n'));
+        setTagsText(row.tags.join(', '));
+      } else {
+        const defaultBrand = activeBrandObj || brands[0];
+        setEditingRow({
+          ...EMPTY_ROW,
+          brandId: defaultBrand?.id || 'brand-1',
+          vendor: defaultBrand?.defaultVendor || '',
+        });
+        setImageText('');
+        setTagsText('');
+      }
+    },
+    [activeBrandObj, brands],
+  );
 
   async function saveRow(e: React.FormEvent) {
     e.preventDefault();
@@ -235,31 +453,29 @@ export default function MasterSheetView({
     }
   }
 
-  async function handleStatusChange(
-    brandId: string,
-    rowNumber: number,
-    newStatus: AutomationStatus
-  ) {
-    try {
-      const res = await apiFetch<{ autoStartedRun?: PipelineRunRecord | null }>(
-        `/api/sheet/row/${brandId}/${rowNumber}/status`,
-        {
-          method: 'PATCH',
-          body: JSON.stringify({ automationStatus: newStatus }),
+  const handleStatusChange = useCallback(
+    async (brandId: string, rowNumber: number, newStatus: AutomationStatus) => {
+      try {
+        const res = await apiFetch<{ autoStartedRun?: PipelineRunRecord | null }>(
+          `/api/sheet/row/${brandId}/${rowNumber}/status`,
+          {
+            method: 'PATCH',
+            body: JSON.stringify({ automationStatus: newStatus }),
+          },
+        );
+        if (res.autoStartedRun) {
+          setImportProgress(null);
+          onAttachRun(res.autoStartedRun);
         }
-      );
-      if (res.autoStartedRun) {
-        setImportProgress(null);
-        onAttachRun(res.autoStartedRun);
+        onRefresh();
+      } catch (err) {
+        alert(err instanceof Error ? err.message : 'Status update failed');
       }
-      onRefresh();
-    } catch (err) {
-      alert(err instanceof Error ? err.message : 'Status update failed');
-    }
-  }
+    },
+    [onAttachRun, onRefresh],
+  );
 
-  async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
+  async function handleFileUpload(file?: File) {
     if (!file) return;
     const targetBrandId = selectedBrandId !== 'ALL' ? selectedBrandId : brands[0]?.id || 'brand-1';
     const form = new FormData();
@@ -303,7 +519,7 @@ export default function MasterSheetView({
         // Seamlessly transition straight from Import -> Live 5-Step Automation Progress Bar!
         setImportProgress(null);
         setImportBanner(
-          `Imported ${res.importedCount} row(s) into "${res.brandName}" (${uploadCount} Upload, ${imageUploadCount} Image Upload, ${priceCount} Price Update, ${goLiveCount} already GO live) — Automation started automatically!${warning}`
+          `Imported ${res.importedCount} row(s) into "${res.brandName}" (${uploadCount} Upload, ${imageUploadCount} Image Upload, ${priceCount} Price Update, ${goLiveCount} already GO live) — Automation started automatically!${warning}`,
         );
         onAttachRun(res.autoStartedRun);
       } else {
@@ -326,153 +542,99 @@ export default function MasterSheetView({
         percent: 100,
         message: errMsg,
       });
-    } finally {
-      e.target.value = '';
     }
   }
 
   return (
-    <div className="space-y-5">
-      {/* Header */}
-      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl font-bold text-slate-900">
-              {brands.length} Brands — Master Sheets Control Hub
-            </h1>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-800">
-              {brands.length} Brand Sheets
-            </span>
-          </div>
-          <p className="text-sm text-slate-500 mt-1">
-            Each brand has its own Master Sheet (supports{' '}
-            <strong>{brands.length} separate Google Spreadsheets</strong> or{' '}
-            <strong>{brands.length} tabs inside 1 Spreadsheet</strong>) enforcing the 4 Control
-            Columns & zero inventory writes.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
-          <button
-            onClick={handleDownloadUpdatedSheet}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-indigo-300 bg-indigo-50 text-xs font-bold text-indigo-800 hover:bg-indigo-100 cursor-pointer"
-            title="Download Excel with updated GO live / Not to take statuses, Live URLs, and Shopify IDs so future re-uploads never conflict"
+    <div className="view sheet-view">
+      <div className="page-head">
+        <h1>Brand Sheets</h1>
+        <div className="actions">
+          <Menu
+            onAction={(value) => {
+              if (value === 'updated') void handleDownloadUpdatedSheet();
+              if (value === 'template')
+                void downloadBlob(
+                  '/api/sheet/template/download',
+                  {},
+                  'VIP-Brands-Master-Sheet-Automation-Template.xlsx',
+                );
+              if (value === 'link') onOpenSettings();
+              if (value === 'drive' && canEdit) {
+                setDriveBrandId(
+                  selectedBrandId !== 'ALL' ? selectedBrandId : brands[0]?.id || 'brand-1',
+                );
+                setDriveModalOpen(true);
+              }
+            }}
           >
-            <Download className="w-3.5 h-3.5" />
-            Download Updated Sheet (.xlsx)
-          </button>
-          {canEdit && (
-            <button
-              onClick={handleSyncLiveShopify}
-              disabled={syncingLive}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-sky-300 bg-sky-50 text-xs font-semibold text-sky-800 hover:bg-sky-100 disabled:opacity-50 cursor-pointer"
-              title="Fetch real live status & URLs directly from your connected Shopify store"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${syncingLive ? 'animate-spin' : ''}`} />
-              {syncingLive ? 'Syncing...' : 'Sync Live Status'}
-            </button>
-          )}
-          <button
-            onClick={() =>
-              downloadBlob(
-                '/api/sheet/template/download',
-                {},
-                'VIP-Brands-Master-Sheet-Automation-Template.xlsx'
-              )
-            }
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-emerald-300 bg-emerald-50 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5" />
-            Blank Template
-          </button>
-          <button
-            onClick={onOpenSettings}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
-          >
-            <Layers className="w-3.5 h-3.5" />
-            Link {brands.length} Cloud Sheets
-          </button>
+            <MenuTrigger className="action">
+              Sheet tools <ChevronDown size={14} />
+            </MenuTrigger>
+            <MenuContent>
+              <MenuItem value="updated">
+                <Download size={15} /> Download Updated Sheet (.xlsx)
+              </MenuItem>
+              <MenuItem value="template">Blank Template</MenuItem>
+              <MenuItem value="link">Link {brands.length} Cloud Sheets</MenuItem>
+              {canEdit && <MenuItem value="drive">Generate Sheet from Drive</MenuItem>}
+            </MenuContent>
+          </Menu>
           {canEdit && (
             <>
-              <button
-                onClick={() => {
-                  setDriveBrandId(selectedBrandId !== 'ALL' ? selectedBrandId : brands[0]?.id || 'brand-1');
-                  setDriveModalOpen(true);
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-amber-300 bg-amber-50 text-xs font-semibold text-amber-800 hover:bg-amber-100 cursor-pointer"
-                title="Generate a ready-to-upload Master Sheet from a Google Drive SKU image folder link"
+              <Button className="action" onClick={handleSyncLiveShopify} disabled={syncingLive}>
+                <RefreshCw className={syncingLive ? 'animate-spin' : ''} size={14} />
+                {syncingLive ? 'Syncing…' : 'Sync Live Status'}
+              </Button>
+              <FileInput
+                accept=".csv,.xlsx"
+                value={[]}
+                onValueChange={(files) => void handleFileUpload(files[0])}
               >
-                <FileSpreadsheet className="w-3.5 h-3.5" />
-                Generate Sheet from Drive
-              </button>
-              <label className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
-                <UploadIcon className="w-3.5 h-3.5" />
-                Import CSV/XLSX
-                <input
-                  type="file"
-                  accept=".csv,.xlsx"
-                  onChange={handleFileUpload}
-                  className="hidden"
-                />
-              </label>
-              <button
-                onClick={() => openEditor()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                Add Product
-              </button>
+                <FileInputTrigger
+                  className="action"
+                  data-agent-confirm="Import brand sheet and eligible automation jobs"
+                >
+                  <UploadIcon size={14} /> Import CSV/XLSX
+                </FileInputTrigger>
+              </FileInput>
+              <Button className="action primary" onClick={() => openEditor()}>
+                <Plus size={16} /> Add Product
+              </Button>
             </>
           )}
         </div>
       </div>
-
-      {/* 5 Brand Master Sheet Tabs */}
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2.5">
-        <button
-          onClick={() => setSelectedBrandId('ALL')}
-          className={`text-left p-3 rounded-xl border transition cursor-pointer ${
-            selectedBrandId === 'ALL'
-              ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
-              : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
-          }`}
+      <div className="actions">
+        <select
+          className="action"
+          aria-label="Brand sheet"
+          value={selectedBrandId}
+          onChange={(event) => {
+            setSelectedBrandId(event.target.value);
+            table.current?.scrollTo(0, 0);
+          }}
         >
-          <div className="text-xs font-bold">All {brands.length} Brands</div>
-          <div className={`text-[11px] mt-1 ${selectedBrandId === 'ALL' ? 'text-slate-300' : 'text-slate-500'}`}>
-            {rows.length} SKUs • {rows.filter((r) => r.automationStatus === 'Upload').length} pending
-          </div>
-        </button>
-
-        {brands.map((b) => {
-          const bRows = rows.filter((r) => r.brandId === b.id);
-          const pending = bRows.filter((r) => r.automationStatus === 'Upload').length;
-          const active = selectedBrandId === b.id;
-          return (
-            <button
-              key={b.id}
-              onClick={() => setSelectedBrandId(b.id)}
-              className={`text-left p-3 rounded-xl border transition cursor-pointer ${
-                active
-                  ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
-                  : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-1">
-                <span className="text-xs font-bold truncate">{b.name}</span>
-                <span
-                  className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
-                    active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
-                  }`}
-                >
-                  {b.code}
-                </span>
-              </div>
-              <div className={`text-[11px] mt-1 truncate ${active ? 'text-indigo-100' : 'text-slate-500'}`}>
-                {bRows.length} SKUs • {pending} Upload
-              </div>
-            </button>
-          );
-        })}
+          <option value="ALL">
+            All {brands.length} brands · {rows.length} SKUs
+          </option>
+          {brands.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.name} ({b.code}) · {totals.get(b.id)?.rows ?? 0} SKUs ·{' '}
+              {totals.get(b.id)?.upload ?? 0} Upload
+            </option>
+          ))}
+        </select>
+        <span className="muted text-[13px]">{counts.get('Upload') ?? 0} Upload</span>
+        {!running && activeRun?.status !== 'running' && canEdit && readyCount > 0 && (
+          <Button
+            className="action primary ml-auto"
+            data-agent-confirm="Run queued automation for the selected scope"
+            onClick={() => onRunBrand(selectedBrandId)}
+          >
+            <Play size={15} /> Run automation · {readyCount} ready
+          </Button>
+        )}
       </div>
 
       {/* Selected Brand Banner */}
@@ -507,6 +669,7 @@ export default function MasterSheetView({
         <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center justify-between">
           <span>{importBanner}</span>
           <button
+            aria-label="Dismiss import notice"
             onClick={() => setImportBanner(null)}
             className="text-amber-700 font-bold cursor-pointer"
           >
@@ -515,51 +678,6 @@ export default function MasterSheetView({
         </div>
       )}
 
-      {/* Compact Run Bar when SKUs are queued (NO fake progress bar until actually running!) */}
-      {!running &&
-        activeRun?.status !== 'running' &&
-        canEdit &&
-        brandRows.some(
-          (r) =>
-            r.automationStatus === 'Upload' ||
-            r.automationStatus === 'Image Upload' ||
-            r.automationStatus === 'Price Update'
-        ) && (
-          <div className="bg-white border border-indigo-200 rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs shadow-sm">
-            <div className="text-slate-700">
-              <strong>
-                {
-                  brandRows.filter(
-                    (r) =>
-                      r.automationStatus === 'Upload' ||
-                      r.automationStatus === 'Image Upload' ||
-                      r.automationStatus === 'Price Update'
-                  ).length
-                }{' '}
-                SKU(s)
-              </strong>{' '}
-              ready in <strong>{activeBrandObj ? activeBrandObj.name : `All ${brands.length} Brands`}</strong>.
-            </div>
-            <button
-              onClick={() => onRunBrand(selectedBrandId)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer shrink-0"
-            >
-              <Play className="w-3.5 h-3.5 fill-current" />
-              Run Automation Now (
-              {
-                brandRows.filter(
-                  (r) =>
-                    r.automationStatus === 'Upload' ||
-                    r.automationStatus === 'Image Upload' ||
-                    r.automationStatus === 'Price Update'
-                ).length
-              }{' '}
-              SKUs)
-            </button>
-          </div>
-        )}
-
-      {/* Real Live Progress Bar — ONLY appears during Import, active Run, or right after completion */}
       <LivePipelineProgress
         activeRun={activeRun}
         running={running}
@@ -570,213 +688,83 @@ export default function MasterSheetView({
         onDismissImport={() => setImportProgress(null)}
       />
 
-      {/* Status Filters */}
-      <div className="flex items-center gap-2 flex-wrap">
-        {['ALL', 'Upload', 'Image Upload', 'Price Update', 'GO live', 'Not to take', 'Uploaded', 'Dont Upload'].map(
-          (st) => (
+      <div className="status-filters" role="group" aria-label="Automation status">
+        {statuses.map((st) => (
           <button
             key={st}
-            onClick={() => setFilterStatus(st)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
-              filterStatus === st
-                ? 'bg-slate-900 text-white border-slate-900'
-                : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
-            }`}
+            aria-pressed={filterStatus === st}
+            onClick={() => {
+              setFilterStatus(st);
+              table.current?.scrollTo(0, 0);
+            }}
           >
-            {st} (
-            {st === 'ALL'
-              ? brandRows.length
-              : brandRows.filter((r) => r.automationStatus === st).length}
-            )
+            {st === 'ALL' ? 'All' : st} ({st === 'ALL' ? brandRows.length : (counts.get(st) ?? 0)})
           </button>
         ))}
       </div>
-
-      {/* Sheet Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
-        <table className="w-full text-left border-collapse text-xs">
+      <div
+        className="sheet-grid"
+        ref={table}
+        tabIndex={0}
+        role="region"
+        aria-label="Brand sheet rows"
+      >
+        <table className={canEdit ? 'editable' : undefined} aria-label="Brand sheet products">
           <thead>
             <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
               <th className="py-3 px-4">Brand & SKU</th>
-              <th className="py-3 px-4">Product & Vendor</th>
+              <th className="py-3 px-4">Product & vendor</th>
               <th className="py-3 px-4">Pricing</th>
-              <th className="py-3 px-4">Drive / OneDrive Images</th>
-              <th className="py-3 px-4 bg-indigo-50/50">1. Automation Status</th>
-              <th className="py-3 px-4 bg-indigo-50/50">2. Reason (Why Not Live)</th>
-              <th className="py-3 px-4 bg-indigo-50/50">3. Product URL</th>
-              <th className="py-3 px-4 bg-indigo-50/50">4. Product Status</th>
+              <th className="py-3 px-4">Images</th>
+              <th className="py-3 px-4 bg-indigo-50/50">Automation</th>
+              <th className="py-3 px-4 bg-indigo-50/50">Reason</th>
+              <th className="py-3 px-4 bg-indigo-50/50">URL</th>
+              <th className="py-3 px-4 bg-indigo-50/50">Product status</th>
               {canEdit && <th className="py-3 px-4 text-right">Actions</th>}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
-            {filtered.map((row) => (
-              <tr key={`${row.brandId}-${row.rowNumber}-${row.sku}`} className="hover:bg-slate-50/70 align-top">
-                <td className="py-3.5 px-4 whitespace-nowrap">
-                  <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded bg-slate-900 text-white mb-1">
-                    {row.brandName}
-                  </span>
-                  <div className="font-mono font-bold text-slate-900">{row.sku}</div>
-                  <div className="text-[11px] text-slate-400">Row #{row.rowNumber}</div>
-                </td>
-                <td className="py-3.5 px-4 max-w-[230px]">
-                  <div className="font-semibold text-slate-900">{row.title}</div>
-                  <div className="text-[11px] text-slate-500 mt-0.5">
-                    {row.vendor} • {row.productType}
-                  </div>
-                  <div className="text-[11px] text-slate-400 line-clamp-2 mt-1">
-                    {row.description || '(Empty description)'}
-                  </div>
-                </td>
-                <td className="py-3.5 px-4 whitespace-nowrap">
-                  <div className="font-bold text-slate-900">
-                    ₹{Number(row.price).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </div>
-                  {row.compareAtPrice ? (
-                    <div
-                      className={`text-[11px] ${
-                        row.compareAtPrice < row.price
-                          ? 'text-rose-600 font-bold'
-                          : 'text-slate-400 line-through'
-                      }`}
-                    >
-                      MRP: ₹{Number(row.compareAtPrice).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </div>
-                  ) : null}
-                </td>
-                <td className="py-3.5 px-4">
-                  <div className="inline-flex items-center gap-1 px-2 py-1 rounded bg-slate-100 text-slate-700 font-medium">
-                    <ImageIcon className="w-3 h-3" />
-                    {row.imageSources.length} link{row.imageSources.length === 1 ? '' : 's'}
-                  </div>
-                </td>
-                <td className="py-3.5 px-4 bg-indigo-50/20 whitespace-nowrap">
-                  {canEdit ? (
-                    <select
-                      value={row.automationStatus}
-                      onChange={(e) =>
-                        handleStatusChange(
-                          row.brandId,
-                          row.rowNumber,
-                          e.target.value as AutomationStatus
-                        )
-                      }
-                      className={`text-xs font-semibold px-2.5 py-1 rounded-full border cursor-pointer ${STATUS_BADGE[row.automationStatus]}`}
-                    >
-                      <option value="Dont Upload">Dont Upload</option>
-                      <option value="Upload">Upload</option>
-                      <option value="Image Upload">Image Upload</option>
-                      <option value="Price Update">Price Update</option>
-                      <option value="Uploaded">Uploaded</option>
-                      <option value="GO live">GO live</option>
-                      <option value="Not to take">Not to take</option>
-                    </select>
-                  ) : (
-                    <span
-                      className={`inline-block text-xs font-semibold px-2.5 py-1 rounded-full border ${STATUS_BADGE[row.automationStatus]}`}
-                    >
-                      {row.automationStatus}
-                    </span>
-                  )}
-                </td>
-                <td className="py-3.5 px-4 bg-indigo-50/20 max-w-[260px]">
-                  {row.reason ? (
-                    <div className="text-[11px] text-rose-700 bg-rose-50 border border-rose-200 rounded-lg p-2 leading-relaxed">
-                      <div className="flex items-center gap-1 font-bold mb-0.5">
-                        <AlertTriangle className="w-3 h-3 shrink-0" />
-                        Blocked:
-                      </div>
-                      {row.reason}
-                      <button
-                        onClick={() => onInspectSkuQA(row.sku)}
-                        className="block mt-1 text-indigo-700 font-semibold underline cursor-pointer"
-                      >
-                        View QA Details
-                      </button>
-                    </div>
-                  ) : (
-                    <span className="text-slate-400">—</span>
-                  )}
-                </td>
-                <td className="py-3.5 px-4 bg-indigo-50/20 max-w-[210px]">
-                  {row.productUrl ? (
-                    <a
-                      href={row.productUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex items-center gap-1 text-indigo-600 hover:underline font-mono text-[11px] truncate"
-                      title={row.productUrl}
-                    >
-                      <ExternalLink className="w-3 h-3 shrink-0" />
-                      <span className="truncate">{row.productUrl}</span>
-                    </a>
-                  ) : (
-                    <span className="text-slate-400">Not generated yet</span>
-                  )}
-                </td>
-                <td className="py-3.5 px-4 bg-indigo-50/20 whitespace-nowrap">
-                  {row.productStatus ? (
-                    <span
-                      className={`px-2 py-0.5 rounded text-[11px] font-bold ${
-                        row.productStatus === 'Active'
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-amber-100 text-amber-800'
-                      }`}
-                    >
-                      {row.productStatus}
-                    </span>
-                  ) : (
-                    <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-500">
-                      Not Uploaded
-                    </span>
-                  )}
-                </td>
-                {canEdit && (
-                  <td className="py-3.5 px-4 text-right whitespace-nowrap space-x-1.5">
-                    <button
-                      onClick={() => openEditor(row)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold cursor-pointer"
-                    >
-                      <Edit3 className="w-3 h-3" />
-                      Fix / Edit
-                    </button>
-                    <button
-                      onClick={() => onRunSingleSku(row.sku)}
-                      title="Run Image Processing, Shopify Upload & Automated QA for this SKU"
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold cursor-pointer"
-                    >
-                      <Play className="w-3 h-3 fill-current" />
-                      Run
-                    </button>
-                  </td>
-                )}
-              </tr>
-            ))}
-          </tbody>
+          <SheetRows
+            {...{
+              brandRows,
+              filterStatus,
+              canEdit,
+              openEditor,
+              handleStatusChange,
+              onRunSingleSku,
+              onInspectSkuQA,
+            }}
+          />
         </table>
       </div>
 
       {/* Add / Fix Row Modal */}
       {editingRow && (
-        <div className="fixed inset-0 bg-slate-950/60 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto border border-slate-200">
-            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
-              <h3 className="text-base font-bold text-slate-900">
-                {editingRow.rowNumber ? `Edit / Fix SKU: ${editingRow.sku}` : 'Add Master Sheet Product'}
-              </h3>
-              <button
-                onClick={() => setEditingRow(null)}
-                className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setEditingRow(null);
+          }}
+        >
+          <DialogBackdrop />
+          <DialogContent className="sheet-dialog">
+            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+              <DialogTitle className="text-base font-bold">
+                {editingRow.rowNumber
+                  ? `Edit / Fix SKU: ${editingRow.sku}`
+                  : 'Add Master Sheet Product'}
+              </DialogTitle>
+              <DialogClose aria-label="Close">
+                <X size={18} />
+              </DialogClose>
             </div>
-            <form onSubmit={saveRow} className="p-6 space-y-4 text-xs">
-              <div className="grid grid-cols-3 gap-4">
+            <form onSubmit={saveRow} className="p-5 space-y-4 text-[13px]">
+              <div className="grid sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">
+                  <label htmlFor="product-1" className="block font-semibold text-slate-700 mb-1">
                     Brand Master Sheet *
                   </label>
                   <select
+                    id="product-1"
                     value={editingRow.brandId || brands[0]?.id}
                     onChange={(e) => {
                       const b = brands.find((x) => x.id === e.target.value);
@@ -796,8 +784,11 @@ export default function MasterSheetView({
                   </select>
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">SKU *</label>
+                  <label htmlFor="product-2" className="block font-semibold text-slate-700 mb-1">
+                    SKU *
+                  </label>
                   <input
+                    id="product-2"
                     required
                     value={editingRow.sku || ''}
                     onChange={(e) => setEditingRow({ ...editingRow, sku: e.target.value })}
@@ -805,10 +796,11 @@ export default function MasterSheetView({
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">
+                  <label htmlFor="product-3" className="block font-semibold text-slate-700 mb-1">
                     Automation Status
                   </label>
                   <select
+                    id="product-3"
                     value={editingRow.automationStatus || 'Upload'}
                     onChange={(e) =>
                       setEditingRow({
@@ -820,7 +812,9 @@ export default function MasterSheetView({
                   >
                     <option value="Dont Upload">Dont Upload</option>
                     <option value="Upload">Upload (Full Product + Images + QA)</option>
-                    <option value="Image Upload">Image Upload (Images Only — No Content Change)</option>
+                    <option value="Image Upload">
+                      Image Upload (Images Only — No Content Change)
+                    </option>
                     <option value="Price Update">Price Update (MRP / LP Only — Fast Track)</option>
                     <option value="Not to take">Not to take</option>
                   </select>
@@ -828,8 +822,11 @@ export default function MasterSheetView({
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Product Title *</label>
+                <label htmlFor="product-4" className="block font-semibold text-slate-700 mb-1">
+                  Product Title *
+                </label>
                 <input
+                  id="product-4"
                   required
                   value={editingRow.title || ''}
                   onChange={(e) => setEditingRow({ ...editingRow, title: e.target.value })}
@@ -838,8 +835,11 @@ export default function MasterSheetView({
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Description *</label>
+                <label htmlFor="product-5" className="block font-semibold text-slate-700 mb-1">
+                  Description *
+                </label>
                 <textarea
+                  id="product-5"
                   rows={3}
                   required
                   value={editingRow.description || ''}
@@ -848,10 +848,13 @@ export default function MasterSheetView({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Vendor / Brand *</label>
+                  <label htmlFor="product-6" className="block font-semibold text-slate-700 mb-1">
+                    Vendor / Brand *
+                  </label>
                   <input
+                    id="product-6"
                     required
                     value={editingRow.vendor || ''}
                     onChange={(e) => setEditingRow({ ...editingRow, vendor: e.target.value })}
@@ -859,8 +862,11 @@ export default function MasterSheetView({
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Product Type *</label>
+                  <label htmlFor="product-7" className="block font-semibold text-slate-700 mb-1">
+                    Product Type *
+                  </label>
                   <input
+                    id="product-7"
                     required
                     value={editingRow.productType || ''}
                     onChange={(e) => setEditingRow({ ...editingRow, productType: e.target.value })}
@@ -869,10 +875,13 @@ export default function MasterSheetView({
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Selling Price ($) *</label>
+                  <label htmlFor="product-8" className="block font-semibold text-slate-700 mb-1">
+                    Selling Price ($) *
+                  </label>
                   <input
+                    id="product-8"
                     type="number"
                     step="0.01"
                     required
@@ -884,10 +893,11 @@ export default function MasterSheetView({
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">
+                  <label htmlFor="product-9" className="block font-semibold text-slate-700 mb-1">
                     Compare-At Price ($)
                   </label>
                   <input
+                    id="product-9"
                     type="number"
                     step="0.01"
                     value={editingRow.compareAtPrice ?? ''}
@@ -901,8 +911,11 @@ export default function MasterSheetView({
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Tags (comma-sep)</label>
+                  <label htmlFor="product-10" className="block font-semibold text-slate-700 mb-1">
+                    Tags (comma-sep)
+                  </label>
                   <input
+                    id="product-10"
                     value={tagsText}
                     onChange={(e) => setTagsText(e.target.value)}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg"
@@ -911,10 +924,12 @@ export default function MasterSheetView({
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">
-                  Image Links (Google Drive, Microsoft OneDrive/SharePoint, or Direct URLs — one per line)
+                <label htmlFor="product-11" className="block font-semibold text-slate-700 mb-1">
+                  Image Links (Google Drive, Microsoft OneDrive/SharePoint, or Direct URLs — one per
+                  line)
                 </label>
                 <textarea
+                  id="product-11"
                   rows={3}
                   placeholder="https://drive.google.com/file/d/YOUR_FILE_ID/view&#10;https://1drv.ms/i/s!YOUR_ONEDRIVE_LINK"
                   value={imageText}
@@ -928,7 +943,7 @@ export default function MasterSheetView({
                 levels exclusively.
               </div>
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex flex-wrap justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setEditingRow(null)}
@@ -945,29 +960,34 @@ export default function MasterSheetView({
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {driveModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-lg p-6">
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setDriveModalOpen(false);
+          }}
+        >
+          <DialogBackdrop />
+          <DialogContent className="sheet-dialog drive-dialog">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-bold text-slate-900">
+              <DialogTitle className="text-base font-bold">
                 Generate Master Sheet from Google Drive
-              </h2>
-              <button
-                type="button"
-                onClick={() => setDriveModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              </DialogTitle>
+              <DialogClose aria-label="Close">
+                <X size={18} />
+              </DialogClose>
             </div>
             <form onSubmit={handleGenerateFromDrive} className="space-y-4 text-xs">
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Brand</label>
+                <label htmlFor="product-12" className="block font-semibold text-slate-700 mb-1">
+                  Brand
+                </label>
                 <select
+                  id="product-12"
                   value={driveBrandId}
                   onChange={(e) => setDriveBrandId(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg"
@@ -980,10 +1000,11 @@ export default function MasterSheetView({
                 </select>
               </div>
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">
+                <label htmlFor="product-13" className="block font-semibold text-slate-700 mb-1">
                   Google Drive Processed Images Folder URL
                 </label>
                 <input
+                  id="product-13"
                   type="url"
                   required
                   placeholder="https://drive.google.com/drive/folders/..."
@@ -993,17 +1014,18 @@ export default function MasterSheetView({
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">
+                <label htmlFor="product-14" className="block font-semibold text-slate-700 mb-1">
                   Client Listing Excel/CSV (optional — uses current brand sheet if omitted)
                 </label>
                 <input
+                  id="product-14"
                   type="file"
                   accept=".xlsx,.csv"
                   onChange={(e) => setDriveListingFile(e.target.files?.[0] || null)}
                   className="w-full text-xs"
                 />
               </div>
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex flex-wrap justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setDriveModalOpen(false)}
@@ -1020,8 +1042,8 @@ export default function MasterSheetView({
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

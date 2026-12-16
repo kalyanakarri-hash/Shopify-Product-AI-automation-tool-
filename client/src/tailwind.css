@@ -1,0 +1,9 @@
+@layer tw-base {
+  @tailwind base;
+}
+
+@layer tw-components {
+  @tailwind components;
+}
+
+@tailwind utilities;

@@ -88,6 +88,13 @@
       "source": "backnotprop/pstack",
       "sourceType": "github"
     },
+    "ui-sdk": {
+      "commit": "21c25165af8272747d029c06a98a1269ea0db729",
+      "computedHash": "5538091cb01d665527d95b848318c7653bce8dcbda85875660f8fe1286ca4c27",
+      "skillPath": "packages/core/skills/ui-sdk/SKILL.md",
+      "source": "vercel-labs/ui",
+      "sourceType": "github"
+    },
     "unslop": {
       "commit": "691e25858516d00395fa70fd601a57e72fe09fb1",
       "computedHash": "16b4c6af803d25028b40af775bc42a1c9ce85c741c7d117054c781f8e40d6f47",

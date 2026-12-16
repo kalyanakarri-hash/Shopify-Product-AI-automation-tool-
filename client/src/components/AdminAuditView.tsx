@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs';
+import { Input } from '@ui-sdk/react/input';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Shield,
   FileSpreadsheet,
   Search,
   Download,
@@ -37,11 +38,7 @@ const CATEGORY_TABS = [
   { id: 'admin', label: 'Admin Changes' },
 ];
 
-export default function AdminAuditView({
-  currentUser,
-  brands,
-  onNotify,
-}: AdminAuditViewProps) {
+export default function AdminAuditView({ currentUser, brands, onNotify }: AdminAuditViewProps) {
   const isAdmin = currentUser.role === 'admin';
   const [subTab, setSubTab] = useState<'audit' | 'users' | 'password'>('audit');
 
@@ -75,26 +72,50 @@ export default function AdminAuditView({
   const [nextPw, setNextPw] = useState('');
   const [changingPw, setChangingPw] = useState(false);
 
-  const loadAuditLogs = useCallback(async () => {
-    setLoadingLogs(true);
-    try {
-      const params = new URLSearchParams();
-      if (category !== 'all') params.set('category', category);
-      if (brandFilter !== 'ALL') params.set('brandId', brandFilter);
-      if (search.trim()) params.set('search', search.trim());
-      params.set('limit', '250');
+  const [revision, setRevision] = useState(0);
+  const loadAuditLogs = () => setRevision((value) => value + 1);
+  const previousQuery = useRef<{ category: string; brandFilter: string; revision: number } | null>(
+    null,
+  );
 
-      const data = await apiFetch<{ total: number; logs: AuditLogEntry[] }>(
-        `/api/audit-logs?${params.toString()}`
-      );
-      setLogs(data.logs);
-      setTotalLogs(data.total);
-    } catch (err) {
-      onNotify('error', err instanceof Error ? err.message : 'Failed to load audit logs');
-    } finally {
-      setLoadingLogs(false);
-    }
-  }, [category, brandFilter, search, onNotify]);
+  useEffect(() => {
+    const prev = previousQuery.current;
+    const typing =
+      prev?.category === category && prev.brandFilter === brandFilter && prev.revision === revision;
+    previousQuery.current = { category, brandFilter, revision };
+    const controller = new AbortController();
+    const { signal } = controller;
+    const timer = setTimeout(
+      async () => {
+        setLoadingLogs(true);
+        try {
+          const params = new URLSearchParams();
+          if (category !== 'all') params.set('category', category);
+          if (brandFilter !== 'ALL') params.set('brandId', brandFilter);
+          if (search.trim()) params.set('search', search.trim());
+          params.set('limit', '250');
+
+          const data = await apiFetch<{ total: number; logs: AuditLogEntry[] }>(
+            `/api/audit-logs?${params.toString()}`,
+            { signal },
+          );
+          if (signal.aborted) return;
+          setLogs(data.logs);
+          setTotalLogs(data.total);
+        } catch (err) {
+          if (!signal.aborted)
+            onNotify('error', err instanceof Error ? err.message : 'Failed to load audit logs');
+        } finally {
+          if (!signal.aborted) setLoadingLogs(false);
+        }
+      },
+      typing ? 220 : 0,
+    );
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [category, brandFilter, search, onNotify, revision]);
 
   const loadUsers = useCallback(async () => {
     if (!isAdmin) return;
@@ -106,10 +127,6 @@ export default function AdminAuditView({
       onNotify('error', err instanceof Error ? err.message : 'Failed to load users');
     }
   }, [isAdmin, onNotify]);
-
-  useEffect(() => {
-    loadAuditLogs();
-  }, [loadAuditLogs]);
 
   useEffect(() => {
     if (isAdmin && subTab === 'users') {
@@ -158,7 +175,7 @@ export default function AdminAuditView({
 
   async function handleUpdateUser(
     userId: string,
-    patch: { role?: UserRole; active?: boolean; newPassword?: string }
+    patch: { role?: UserRole; active?: boolean; newPassword?: string },
   ) {
     try {
       const res = await apiFetch<{ users: AdminUserRecord[] }>(`/api/admin/users/${userId}`, {
@@ -195,58 +212,30 @@ export default function AdminAuditView({
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <Tabs
+      className="view admin-view"
+      value={subTab}
+      activation="manual"
+      onValueChange={(value) => setSubTab(value as typeof subTab)}
+    >
+      <div className="page-head">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2.5">
-            <Shield className="w-6 h-6 text-indigo-600" />
-            Admin Security & Sheet Audit Log
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Track every sheet upload by user, filename, brand, and SKUs — and manage portal
-            access.
-          </p>
+          <h1>Admin &amp; Audit Log</h1>
+          <p>Review activity, export audit records and manage account access.</p>
         </div>
-
-        <div className="flex items-center gap-2 bg-white p-1 rounded-xl border border-slate-200 shadow-sm">
-          <button
-            onClick={() => setSubTab('audit')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-              subTab === 'audit'
-                ? 'bg-indigo-600 text-white'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            Audit Log ({totalLogs})
-          </button>
+        <TabsList aria-label="Administration">
+          <TabsTab value="audit">Audit Log ({totalLogs})</TabsTab>
           {isAdmin && (
-            <button
-              onClick={() => setSubTab('users')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${
-                subTab === 'users'
-                  ? 'bg-indigo-600 text-white'
-                  : 'text-slate-600 hover:bg-slate-100'
-              }`}
-            >
-              <Users className="w-3.5 h-3.5" />
-              Users & Security
-            </button>
+            <TabsTab value="users">
+              <Users size={15} /> Users &amp; Security
+            </TabsTab>
           )}
-          <button
-            onClick={() => setSubTab('password')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${
-              subTab === 'password'
-                ? 'bg-indigo-600 text-white'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <KeyRound className="w-3.5 h-3.5" />
-            My Password
-          </button>
-        </div>
+          <TabsTab value="password">
+            <KeyRound size={15} /> My Password
+          </TabsTab>
+        </TabsList>
       </div>
-
-      {subTab === 'audit' && (
+      <TabsPanel value="audit">
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="p-4 border-b border-slate-200 space-y-3 bg-slate-50/70">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -254,6 +243,7 @@ export default function AdminAuditView({
                 {CATEGORY_TABS.map((t) => (
                   <button
                     key={t.id}
+                    aria-pressed={category === t.id}
                     onClick={() => setCategory(t.id)}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                       category === t.id
@@ -285,9 +275,10 @@ export default function AdminAuditView({
             </div>
 
             <div className="flex flex-wrap gap-3">
-              <div className="relative flex-1 min-w-[240px]">
+              <div className="relative flex-1 min-w-[195px]">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
+                <Input
+                  aria-label="Search audit log"
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
@@ -296,6 +287,7 @@ export default function AdminAuditView({
                 />
               </div>
               <select
+                aria-label="Audit brand"
                 value={brandFilter}
                 onChange={(e) => setBrandFilter(e.target.value)}
                 className="px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white font-medium text-slate-700"
@@ -357,8 +349,8 @@ export default function AdminAuditView({
                               log.action === 'SHEET_IMPORT'
                                 ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
                                 : log.action === 'AUTH_LOGIN_FAILED'
-                                ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                                : 'bg-slate-100 text-slate-700'
+                                  ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                  : 'bg-slate-100 text-slate-700'
                             }`}
                           >
                             {log.action === 'SHEET_IMPORT' && (
@@ -377,9 +369,7 @@ export default function AdminAuditView({
                             </div>
                           )}
                           {typeof log.rowCount === 'number' && (
-                            <div className="text-[11px] text-slate-500">
-                              {log.rowCount} row(s)
-                            </div>
+                            <div className="text-[11px] text-slate-500">{log.rowCount} row(s)</div>
                           )}
                         </td>
                         <td className="py-3 px-4 max-w-md">
@@ -411,192 +401,207 @@ export default function AdminAuditView({
             </table>
           </div>
         </div>
-      )}
+      </TabsPanel>
 
-      {subTab === 'users' && isAdmin && (
-        <div className="space-y-6">
-          {securityMeta && (
-            <div
-              className={`p-4 rounded-xl border flex flex-wrap items-center justify-between gap-3 text-xs ${
-                securityMeta.usingDefaultJwtSecret
-                  ? 'bg-amber-50 border-amber-200 text-amber-900'
-                  : 'bg-emerald-50 border-emerald-200 text-emerald-900'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <AlertTriangle className="w-4 h-4 shrink-0" />
-                <div>
-                  <strong>Security Posture:</strong>{' '}
-                  {securityMeta.usingDefaultJwtSecret
-                    ? 'Set a strong JWT_SECRET in .env before deploying to production.'
-                    : 'Custom JWT_SECRET configured.'}{' '}
-                  Login brute-force limit: {securityMeta.rateLimitMaxAttempts} attempts /{' '}
-                  {securityMeta.rateLimitWindowMinutes} min. Session TTL: {securityMeta.tokenExpiry}.
+      {isAdmin && (
+        <TabsPanel value="users">
+          <div className="space-y-6">
+            {securityMeta && (
+              <div
+                className={`p-4 rounded-xl border flex flex-wrap items-center justify-between gap-3 text-xs ${
+                  securityMeta.usingDefaultJwtSecret
+                    ? 'bg-amber-50 border-amber-200 text-amber-900'
+                    : 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <div>
+                    <strong>Security Posture:</strong>{' '}
+                    {securityMeta.usingDefaultJwtSecret
+                      ? 'Set a strong JWT_SECRET in .env before deploying to production.'
+                      : 'Custom JWT_SECRET configured.'}{' '}
+                    Login brute-force limit: {securityMeta.rateLimitMaxAttempts} attempts /{' '}
+                    {securityMeta.rateLimitWindowMinutes} min. Session TTL:{' '}
+                    {securityMeta.tokenExpiry}.
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
+            )}
 
-          <div className="grid lg:grid-cols-3 gap-6">
-            <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-              <div className="px-5 py-4 border-b border-slate-200 font-bold text-slate-900 text-sm">
-                Team Accounts ({users.length})
-              </div>
-              <div className="divide-y divide-slate-100">
-                {users.map((u) => (
-                  <div
-                    key={u.id}
-                    className="p-4 flex flex-wrap items-center justify-between gap-3 text-xs"
-                  >
-                    <div>
-                      <div className="font-semibold text-slate-900 flex items-center gap-2">
-                        {u.name}
-                        {!u.active && (
-                          <span className="px-2 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">
-                            DISABLED
-                          </span>
-                        )}
+            <div className="grid lg:grid-cols-3 gap-6">
+              <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div className="px-5 py-4 border-b border-slate-200 font-bold text-slate-900 text-sm">
+                  Team Accounts ({users.length})
+                </div>
+                <div className="divide-y divide-slate-100">
+                  {users.map((u) => (
+                    <div
+                      key={u.id}
+                      className="p-4 flex flex-wrap items-center justify-between gap-3 text-xs"
+                    >
+                      <div>
+                        <div className="font-semibold text-slate-900 flex items-center gap-2">
+                          {u.name}
+                          {!u.active && (
+                            <span className="px-2 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">
+                              DISABLED
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-slate-500">{u.email}</div>
+                        <div className="text-[11px] text-slate-400 mt-0.5">
+                          Last login:{' '}
+                          {u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : 'Never'}
+                        </div>
                       </div>
-                      <div className="text-slate-500">{u.email}</div>
-                      <div className="text-[11px] text-slate-400 mt-0.5">
-                        Last login:{' '}
-                        {u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : 'Never'}
-                      </div>
-                    </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
-                      <select
-                        value={u.role}
-                        disabled={u.id === currentUser.id}
-                        onChange={(e) =>
-                          handleUpdateUser(u.id, { role: e.target.value as UserRole })
-                        }
-                        className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold"
-                      >
-                        <option value="admin">admin</option>
-                        <option value="ops">ops</option>
-                        <option value="developer">developer</option>
-                        <option value="viewer">viewer</option>
-                      </select>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <select
+                          aria-label={`Role for ${u.name}`}
+                          value={u.role}
+                          disabled={u.id === currentUser.id}
+                          onChange={(e) =>
+                            handleUpdateUser(u.id, { role: e.target.value as UserRole })
+                          }
+                          className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold"
+                        >
+                          <option value="admin">admin</option>
+                          <option value="ops">ops</option>
+                          <option value="developer">developer</option>
+                          <option value="viewer">viewer</option>
+                        </select>
 
-                      <button
-                        type="button"
-                        disabled={u.id === currentUser.id}
-                        onClick={() => handleUpdateUser(u.id, { active: !u.active })}
-                        className={`px-2.5 py-1.5 rounded-lg font-semibold border cursor-pointer disabled:opacity-40 ${
-                          u.active
-                            ? 'border-rose-200 text-rose-700 hover:bg-rose-50'
-                            : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'
-                        }`}
-                      >
-                        {u.active ? 'Disable' : 'Enable'}
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setResetTargetId(resetTargetId === u.id ? null : u.id);
-                          setResetPasswordVal('');
-                        }}
-                        className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 font-semibold cursor-pointer"
-                      >
-                        Reset PW
-                      </button>
-                    </div>
-
-                    {resetTargetId === u.id && (
-                      <div className="w-full flex items-center gap-2 pt-2 border-t border-slate-100">
-                        <input
-                          type="password"
-                          value={resetPasswordVal}
-                          onChange={(e) => setResetPasswordVal(e.target.value)}
-                          placeholder="New password (min 8 chars)"
-                          className="flex-1 px-3 py-1.5 rounded-lg border border-slate-300 text-xs"
-                        />
                         <button
                           type="button"
-                          onClick={() =>
-                            handleUpdateUser(u.id, { newPassword: resetPasswordVal })
-                          }
-                          className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white font-semibold cursor-pointer"
+                          disabled={u.id === currentUser.id}
+                          onClick={() => handleUpdateUser(u.id, { active: !u.active })}
+                          className={`px-2.5 py-1.5 rounded-lg font-semibold border cursor-pointer disabled:opacity-40 ${
+                            u.active
+                              ? 'border-rose-200 text-rose-700 hover:bg-rose-50'
+                              : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'
+                          }`}
                         >
-                          Save Password
+                          {u.active ? 'Disable' : 'Enable'}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setResetTargetId(resetTargetId === u.id ? null : u.id);
+                            setResetPasswordVal('');
+                          }}
+                          className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 font-semibold cursor-pointer"
+                        >
+                          Reset PW
                         </button>
                       </div>
-                    )}
+
+                      {resetTargetId === u.id && (
+                        <div className="w-full flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+                          <input
+                            type="password"
+                            aria-label={`New password for ${u.name}`}
+                            value={resetPasswordVal}
+                            onChange={(e) => setResetPasswordVal(e.target.value)}
+                            placeholder="New password (min 8 chars)"
+                            className="flex-1 px-3 py-1.5 rounded-lg border border-slate-300 text-xs"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleUpdateUser(u.id, { newPassword: resetPasswordVal })
+                            }
+                            className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white font-semibold cursor-pointer"
+                          >
+                            Save Password
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 h-fit">
+                <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2 mb-4">
+                  <UserPlus className="w-4 h-4 text-indigo-600" />
+                  Add Team Member
+                </h3>
+                <form onSubmit={handleCreateUser} className="space-y-3 text-xs">
+                  <div>
+                    <label htmlFor="account-1" className="block font-semibold text-slate-700 mb-1">
+                      Full Name
+                    </label>
+                    <input
+                      id="account-1"
+                      type="text"
+                      required
+                      value={newName}
+                      onChange={(e) => setNewName(e.target.value)}
+                      placeholder="e.g. Priya Sharma"
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300"
+                    />
                   </div>
-                ))}
+                  <div>
+                    <label htmlFor="account-2" className="block font-semibold text-slate-700 mb-1">
+                      Work Email
+                    </label>
+                    <input
+                      id="account-2"
+                      type="email"
+                      required
+                      value={newEmail}
+                      onChange={(e) => setNewEmail(e.target.value)}
+                      placeholder="priya@company.com"
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="account-3" className="block font-semibold text-slate-700 mb-1">
+                      Role
+                    </label>
+                    <select
+                      id="account-3"
+                      value={newRole}
+                      onChange={(e) => setNewRole(e.target.value as UserRole)}
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white"
+                    >
+                      <option value="ops">ops (Upload Sheets & Run Pipeline)</option>
+                      <option value="developer">developer (Config & Pipeline)</option>
+                      <option value="viewer">viewer (Read-Only Exports)</option>
+                      <option value="admin">admin (Full Security & Admin)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="account-4" className="block font-semibold text-slate-700 mb-1">
+                      Initial Password (min 8 chars)
+                    </label>
+                    <input
+                      id="account-4"
+                      type="password"
+                      required
+                      minLength={8}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={creatingUser}
+                    className="w-full py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold cursor-pointer disabled:opacity-60"
+                  >
+                    {creatingUser ? 'Creating...' : 'Create Account'}
+                  </button>
+                </form>
               </div>
             </div>
-
-            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 h-fit">
-              <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2 mb-4">
-                <UserPlus className="w-4 h-4 text-indigo-600" />
-                Add Team Member
-              </h3>
-              <form onSubmit={handleCreateUser} className="space-y-3 text-xs">
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Full Name</label>
-                  <input
-                    type="text"
-                    required
-                    value={newName}
-                    onChange={(e) => setNewName(e.target.value)}
-                    placeholder="e.g. Priya Sharma"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Work Email</label>
-                  <input
-                    type="email"
-                    required
-                    value={newEmail}
-                    onChange={(e) => setNewEmail(e.target.value)}
-                    placeholder="priya@company.com"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Role</label>
-                  <select
-                    value={newRole}
-                    onChange={(e) => setNewRole(e.target.value as UserRole)}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white"
-                  >
-                    <option value="ops">ops (Upload Sheets & Run Pipeline)</option>
-                    <option value="developer">developer (Config & Pipeline)</option>
-                    <option value="viewer">viewer (Read-Only Exports)</option>
-                    <option value="admin">admin (Full Security & Admin)</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">
-                    Initial Password (min 8 chars)
-                  </label>
-                  <input
-                    type="password"
-                    required
-                    minLength={8}
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  disabled={creatingUser}
-                  className="w-full py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold cursor-pointer disabled:opacity-60"
-                >
-                  {creatingUser ? 'Creating...' : 'Create Account'}
-                </button>
-              </form>
-            </div>
           </div>
-        </div>
+        </TabsPanel>
       )}
 
-      {subTab === 'password' && (
+      <TabsPanel value="password">
         <div className="max-w-md bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
           <h3 className="font-bold text-slate-900 text-sm mb-1">Change Your Password</h3>
           <p className="text-xs text-slate-500 mb-4">
@@ -604,8 +609,11 @@ export default function AdminAuditView({
           </p>
           <form onSubmit={handleChangeOwnPassword} className="space-y-3 text-xs">
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Current Password</label>
+              <label htmlFor="account-5" className="block font-semibold text-slate-700 mb-1">
+                Current Password
+              </label>
               <input
+                id="account-5"
                 type="password"
                 required
                 value={currentPw}
@@ -614,10 +622,11 @@ export default function AdminAuditView({
               />
             </div>
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">
+              <label htmlFor="account-6" className="block font-semibold text-slate-700 mb-1">
                 New Password (min 8 characters)
               </label>
               <input
+                id="account-6"
                 type="password"
                 required
                 minLength={8}
@@ -635,7 +644,7 @@ export default function AdminAuditView({
             </button>
           </form>
         </div>
-      )}
-    </div>
+      </TabsPanel>
+    </Tabs>
   );
 }

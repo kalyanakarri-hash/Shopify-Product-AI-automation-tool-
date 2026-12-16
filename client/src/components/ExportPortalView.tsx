@@ -1,12 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import { Button } from '@ui-sdk/react/button';
+import { Input } from '@ui-sdk/react/input';
+import { Checkbox, CheckboxIndicator } from '@ui-sdk/react/checkbox';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Download,
   Package,
   Layers,
   Image as ImageIcon,
   Search,
-  CheckSquare,
-  Square,
   ShieldCheck,
   RefreshCw,
   Tag,
@@ -133,6 +134,59 @@ const ENTITY_CARDS: Array<{
   },
 ];
 
+const PreviewTable = React.memo(function PreviewTable({
+  rows,
+  visibleCols,
+}: Pick<PreviewResponse, 'rows'> & { visibleCols: ColumnDef[] }) {
+  return (
+    <table aria-label="Export preview" className="w-full text-left border-collapse text-xs">
+      <thead className="sticky top-0 z-10">
+        <tr className="bg-slate-900 text-white font-semibold">
+          {visibleCols.map((col) => (
+            <th key={col.key} className="py-3 px-3.5 whitespace-nowrap">
+              {col.label}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-slate-100">
+        {rows.map((row, rIdx) => (
+          <tr key={rIdx} className="hover:bg-slate-50/80">
+            {visibleCols.map((col) => {
+              const val = String(row[col.key] ?? '');
+              const isAlert =
+                (col.key === 'missingMediaFlag' || col.key === 'pricingAlert') &&
+                val &&
+                val !== 'OK';
+              const isActive = col.key === 'activeDraftStatus' && val === 'Active';
+              const isDraft = col.key === 'activeDraftStatus' && val === 'Draft';
+              return (
+                <td key={col.key} className="py-2.5 px-3.5 max-w-[240px] truncate" title={val}>
+                  {isAlert ? (
+                    <span className="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-bold text-[11px]">
+                      {val}
+                    </span>
+                  ) : isActive ? (
+                    <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[11px]">
+                      Active
+                    </span>
+                  ) : isDraft ? (
+                    <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[11px]">
+                      Draft
+                    </span>
+                  ) : (
+                    val || <span className="text-slate-300">—</span>
+                  )}
+                </td>
+              );
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+});
+
 export default function ExportPortalView() {
   const [entity, setEntity] = useState<ExportEntity>('products');
   const [data, setData] = useState<PreviewResponse | null>(null);
@@ -177,43 +231,55 @@ export default function ExportPortalView() {
     }
   }
 
-  async function loadEntity(target: ExportEntity, resetCols = false) {
-    setLoading(true);
-    try {
-      const qs = buildFilterQuery();
-      const res = await apiFetch<PreviewResponse>(
-        `/api/export/${target}/preview${qs ? `?${qs}` : ''}`
-      );
-      setData(res);
-      if (resetCols) {
-        const availableKeys = new Set(res.columns.map((c) => c.key));
-        const simple = SIMPLE_DEFAULT_COLUMNS[target].filter((k) => availableKeys.has(k));
-        setSelectedCols(simple.length ? simple : res.columns.map((c) => c.key));
-        setActiveTemplateLabel('Simple View');
-      }
-    } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to load live Shopify data');
-    } finally {
-      setLoading(false);
-    }
-  }
+  const query = buildFilterQuery();
+  const [reload, setReload] = useState(0);
+  const lastRequest = useRef<{ entity: ExportEntity; reload: number } | null>(null);
+  const resetColumns = useRef(true);
 
   useEffect(() => {
-    loadMeta();
+    void loadMeta();
   }, []);
 
   useEffect(() => {
-    loadEntity(entity, true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entity]);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      loadEntity(entity, false);
-    }, 220);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, vendor, statusFilter, stockFilter, mediaFilter]);
+    const previous = lastRequest.current;
+    const entityChanged = previous?.entity !== entity;
+    const immediate = entityChanged || previous?.reload !== reload;
+    lastRequest.current = { entity, reload };
+    if (entityChanged) {
+      resetColumns.current = true;
+      setData(null);
+    }
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function loadPreview() {
+      setLoading(true);
+      try {
+        const res = await apiFetch<PreviewResponse>(
+          `/api/export/${entity}/preview${query ? `?${query}` : ''}`,
+          { signal },
+        );
+        if (signal.aborted) return;
+        setData(res);
+        if (resetColumns.current) {
+          resetColumns.current = false;
+          const available = new Set(res.columns.map((col) => col.key));
+          const simple = SIMPLE_DEFAULT_COLUMNS[entity].filter((key) => available.has(key));
+          setSelectedCols(simple.length ? simple : res.columns.map((col) => col.key));
+          setActiveTemplateLabel('Simple View');
+        }
+      } catch (error) {
+        if (!signal.aborted)
+          alert(error instanceof Error ? error.message : 'Failed to load live Shopify data');
+      } finally {
+        if (!signal.aborted) setLoading(false);
+      }
+    }
+    const timer = setTimeout(loadPreview, immediate ? 0 : 220);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [entity, query, reload]);
 
   function resetFilters() {
     setSearch('');
@@ -226,7 +292,7 @@ export default function ExportPortalView() {
   function toggleCol(key: string) {
     setActiveTemplateLabel('Custom');
     setSelectedCols((prev) =>
-      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key],
     );
   }
 
@@ -288,7 +354,7 @@ export default function ExportPortalView() {
             filters: currentFilters,
           }),
         },
-        `shopify-${entity}-export.${format}`
+        `shopify-${entity}-export.${format}`,
       );
       loadMeta();
     } catch (err) {
@@ -307,7 +373,7 @@ export default function ExportPortalView() {
           method: 'POST',
           body: JSON.stringify({ filters: currentFilters }),
         },
-        'shopify-full-store-export.xlsx'
+        'shopify-full-store-export.xlsx',
       );
       loadMeta();
     } catch (err) {
@@ -317,10 +383,11 @@ export default function ExportPortalView() {
     }
   }
 
-  const colMap = new Map((data?.columns || []).map((c) => [c.key, c]));
-  const visibleCols = selectedCols
-    .map((k) => colMap.get(k))
-    .filter((c): c is ColumnDef => Boolean(c));
+  const visibleCols = useMemo(() => {
+    const colMap = new Map(data?.columns.map((c) => [c.key, c]));
+    return selectedCols.map((key) => colMap.get(key)).filter((c): c is ColumnDef => Boolean(c));
+  }, [data, selectedCols]);
+  const checkedKeys = useMemo(() => new Set(selectedCols), [selectedCols]);
 
   const entityPresets = presets.filter((p) => p.entity === entity);
   const hasActiveFilters =
@@ -331,40 +398,30 @@ export default function ExportPortalView() {
     mediaFilter !== 'ALL';
 
   return (
-    <div className="space-y-6">
-      {/* Page Title + One-Click Full Store Backup */}
-      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+    <div className="view exporter">
+      <div className="page-head">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Shopify Data Export Portal</h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Export live data directly from Shopify in 3 simple steps — no Matrixify subscription
-            needed. Stock counts are strictly <strong>read-only</strong> (Unicommerce).
+          <h1>Exporter</h1>
+          <p>
+            Download filtered Shopify data or a full workbook with summary, products, pricing,
+            collections, images and specs.
           </p>
         </div>
-
-        <div className="flex items-center gap-3 bg-indigo-50 border border-indigo-200 rounded-xl p-3">
-          <div className="text-xs text-indigo-950">
-            <div className="font-bold">Need everything in 1 Excel file?</div>
-            <div className="text-[11px] text-indigo-700">
-              Downloads Summary + Products + Pricing + Collections + Images + Specs together
-            </div>
-          </div>
-          <button
-            onClick={handleDownloadFullBackup}
-            disabled={downloading !== null}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs whitespace-nowrap cursor-pointer"
-          >
-            <FileSpreadsheet className="w-4 h-4" />
-            {downloading === 'workbook' ? 'Building...' : 'Full Store Excel (.xlsx)'}
-          </button>
-        </div>
+        <Button
+          className="action primary"
+          onClick={handleDownloadFullBackup}
+          disabled={downloading !== null}
+        >
+          <FileSpreadsheet size={15} />
+          {downloading === 'workbook' ? 'Building…' : 'Full Store Excel (.xlsx)'}
+        </Button>
       </div>
 
       <SkuStatusChecker />
 
       {/* STEP 1: Choose What to Export */}
       <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap gap-y-2 items-center justify-between">
           <div className="flex items-center gap-2">
             <span className="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">
               1
@@ -373,7 +430,7 @@ export default function ExportPortalView() {
           </div>
 
           {data?.health && (
-            <div className="hidden md:flex items-center gap-3 text-xs text-slate-600">
+            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
               <span>
                 Total: <strong className="text-slate-900">{data.health.totalProducts}</strong>
               </span>
@@ -393,15 +450,16 @@ export default function ExportPortalView() {
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2">
           {ENTITY_CARDS.map((card) => {
             const Icon = card.icon;
             const active = entity === card.id;
             return (
               <button
                 key={card.id}
+                aria-pressed={active}
                 onClick={() => setEntity(card.id)}
-                className={`text-left p-4 rounded-xl border-2 transition cursor-pointer ${
+                className={`text-left p-3 rounded-lg border transition cursor-pointer ${
                   active
                     ? 'border-indigo-600 bg-indigo-50/70 shadow-sm'
                     : 'border-slate-200 bg-white hover:border-slate-300'
@@ -426,7 +484,7 @@ export default function ExportPortalView() {
 
       {/* STEP 2: Filter What to Include */}
       <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap gap-y-2 items-center justify-between">
           <div className="flex items-center gap-2">
             <span className="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">
               2
@@ -445,7 +503,7 @@ export default function ExportPortalView() {
               </button>
             )}
             <button
-              onClick={() => loadEntity(entity, false)}
+              onClick={() => setReload((n) => n + 1)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -459,7 +517,8 @@ export default function ExportPortalView() {
             <label className="block font-semibold text-slate-600 mb-1">Search SKU / Title</label>
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
+              <Input
+                aria-label="Search SKU / Title"
                 placeholder="Type SKU, name..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -488,8 +547,11 @@ export default function ExportPortalView() {
           </div>
 
           <div>
-            <label className="block font-semibold text-slate-600 mb-1">Shopify Status</label>
+            <label htmlFor="export-1" className="block font-semibold text-slate-600 mb-1">
+              Shopify Status
+            </label>
             <select
+              id="export-1"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
               className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white"
@@ -501,8 +563,11 @@ export default function ExportPortalView() {
           </div>
 
           <div>
-            <label className="block font-semibold text-slate-600 mb-1">Stock (Read-Only)</label>
+            <label htmlFor="export-2" className="block font-semibold text-slate-600 mb-1">
+              Stock (Read-Only)
+            </label>
             <select
+              id="export-2"
               value={stockFilter}
               onChange={(e) => setStockFilter(e.target.value)}
               className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white"
@@ -514,8 +579,11 @@ export default function ExportPortalView() {
           </div>
 
           <div>
-            <label className="block font-semibold text-slate-600 mb-1">Photo / Media Status</label>
+            <label htmlFor="export-3" className="block font-semibold text-slate-600 mb-1">
+              Photo / Media Status
+            </label>
             <select
+              id="export-3"
               value={mediaFilter}
               onChange={(e) => setMediaFilter(e.target.value)}
               className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white"
@@ -579,6 +647,7 @@ export default function ExportPortalView() {
               </button>
 
               <button
+                aria-expanded={showColumnPicker}
                 onClick={() => setShowColumnPicker(!showColumnPicker)}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100 cursor-pointer"
               >
@@ -594,7 +663,7 @@ export default function ExportPortalView() {
           </div>
 
           {/* Clear Download Action Buttons */}
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               disabled={selectedCols.length === 0 || downloading !== null}
               onClick={() => handleDownload('xlsx')}
@@ -625,7 +694,7 @@ export default function ExportPortalView() {
         {showColumnPicker && (
           <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <span className="font-bold text-slate-800">
                   Tick the exact columns you want in your file:
                 </span>
@@ -642,8 +711,9 @@ export default function ExportPortalView() {
                   Unselect All
                 </button>
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <input
+                  aria-label="Template name"
                   placeholder="Save selection as template..."
                   value={newPresetName}
                   onChange={(e) => setNewPresetName(e.target.value)}
@@ -661,24 +731,14 @@ export default function ExportPortalView() {
 
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
               {data?.columns.map((col) => {
-                const checked = selectedCols.includes(col.key);
+                const checked = checkedKeys.has(col.key);
                 return (
-                  <button
-                    key={col.key}
-                    onClick={() => toggleCol(col.key)}
-                    className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-left text-xs transition cursor-pointer ${
-                      checked
-                        ? 'bg-white border-indigo-400 text-slate-900 font-semibold shadow-sm'
-                        : 'bg-slate-100/70 border-slate-200 text-slate-500 hover:bg-white'
-                    }`}
-                  >
-                    {checked ? (
-                      <CheckSquare className="w-4 h-4 text-indigo-600 shrink-0" />
-                    ) : (
-                      <Square className="w-4 h-4 text-slate-400 shrink-0" />
-                    )}
-                    <span className="truncate">{col.label}</span>
-                  </button>
+                  <label key={col.key} className="column-option">
+                    <Checkbox checked={checked} onCheckedChange={() => toggleCol(col.key)}>
+                      <CheckboxIndicator />
+                    </Checkbox>
+                    {col.label}
+                  </label>
                 );
               })}
             </div>
@@ -696,60 +756,13 @@ export default function ExportPortalView() {
                   : 'No Shopify records to preview yet'}
               </div>
               <p className="text-xs text-slate-500 max-w-md mx-auto">
-                Connect your Test or Live Shopify Store in <strong>Store & Sheet Setup</strong> (left
-                menu) to pull your real Products, Pricing, Collections, Images, and Metafields here.
+                Connect your Test or Live Shopify Store in <strong>Store & Sheet Setup</strong>{' '}
+                (left menu) to pull your real Products, Pricing, Collections, Images, and Metafields
+                here.
               </p>
             </div>
           ) : (
-            <table className="w-full text-left border-collapse text-xs">
-              <thead className="sticky top-0 z-10">
-                <tr className="bg-slate-900 text-white font-semibold">
-                  {visibleCols.map((col) => (
-                    <th key={col.key} className="py-3 px-3.5 whitespace-nowrap">
-                      {col.label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {(data?.rows || []).map((row, rIdx) => (
-                  <tr key={rIdx} className="hover:bg-slate-50/80">
-                    {visibleCols.map((col) => {
-                      const val = String(row[col.key] ?? '');
-                      const isAlert =
-                        (col.key === 'missingMediaFlag' || col.key === 'pricingAlert') &&
-                        val &&
-                        val !== 'OK';
-                      const isActive = col.key === 'activeDraftStatus' && val === 'Active';
-                      const isDraft = col.key === 'activeDraftStatus' && val === 'Draft';
-                      return (
-                        <td
-                          key={col.key}
-                          className="py-2.5 px-3.5 max-w-[240px] truncate"
-                          title={val}
-                        >
-                          {isAlert ? (
-                            <span className="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-bold text-[11px]">
-                              {val}
-                            </span>
-                          ) : isActive ? (
-                            <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[11px]">
-                              Active
-                            </span>
-                          ) : isDraft ? (
-                            <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[11px]">
-                              Draft
-                            </span>
-                          ) : (
-                            val || <span className="text-slate-300">—</span>
-                          )}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <PreviewTable rows={data?.rows ?? []} visibleCols={visibleCols} />
           )}
         </div>
 
@@ -776,7 +789,7 @@ export default function ExportPortalView() {
             {history.slice(0, 6).map((h) => (
               <div
                 key={h.id}
-                className="p-3 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-2"
+                className="p-3 rounded-xl border border-slate-200 bg-slate-50 flex flex-wrap gap-y-2 items-center justify-between gap-2"
               >
                 <div className="min-w-0">
                   <div className="font-mono font-bold text-slate-800 truncate">{h.filename}</div>

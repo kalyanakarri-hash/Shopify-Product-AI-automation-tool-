@@ -1,3 +1,6 @@
+import ConfirmAction from './ConfirmAction';
+import { Collapsible, CollapsibleTrigger, CollapsiblePanel } from '@ui-sdk/react/collapsible';
+import { Button } from '@ui-sdk/react/button';
 import React, { useEffect, useState } from 'react';
 import {
   Save,
@@ -114,7 +117,8 @@ export default function SettingsView({
           shopifyStoreDomain: shopifyDomain,
           shopifyAdminAccessToken: shopifyToken || undefined,
           shopifyApiVersion,
-          shopifyStorefrontUrl: shopifyStorefrontUrl || (shopifyDomain ? `https://${shopifyDomain}` : ''),
+          shopifyStorefrontUrl:
+            shopifyStorefrontUrl || (shopifyDomain ? `https://${shopifyDomain}` : ''),
           shopifyOnlineStorePublicationId: publicationId,
           claudeMode,
           claudeCliPath: claudeCliPath || 'claude',
@@ -209,8 +213,7 @@ export default function SettingsView({
     }
   }
 
-  async function deleteBrand(brandId: string, name: string) {
-    if (!confirm(`Remove "${name}" Master Sheet configuration?`)) return;
+  async function deleteBrand(brandId: string) {
     try {
       const res = await apiFetch<{ brands: BrandSheetConfig[] }>(`/api/brands/${brandId}`, {
         method: 'DELETE',
@@ -260,15 +263,13 @@ export default function SettingsView({
   }
 
   return (
-    <div className="space-y-6">
-      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-        <h1 className="text-xl font-bold text-slate-900">
-          Store Admin API Setup, {brands.length} Brand Master Sheets & Automation Rules
-        </h1>
-        <p className="text-sm text-slate-500 mt-1">
-          Configure your Shopify Store Admin API token, Claude AI, Slack, Google Sheets/Drive, and
-          Microsoft OneDrive directly in the frontend — <strong>no code editing required</strong>.
-        </p>
+    <div className="view setup">
+      <div className="page-head">
+        <div>
+          <h1>Store &amp; Sheet Setup</h1>
+          <p>{brands.length} brand sheets · Store connections, image processing and QA rules</p>
+        </div>
+        {!canEdit && <span className="muted">Read-only access</span>}
       </div>
 
       {statusBanner && (
@@ -278,15 +279,15 @@ export default function SettingsView({
       )}
 
       {/* SECTION 1: Connect Dummy / Live Shopify Store directly from Frontend */}
-      <div className="grid lg:grid-cols-12 gap-6">
+      <div className="grid xl:grid-cols-12 gap-4 items-start">
         <form
           onSubmit={saveConnection}
-          className="lg:col-span-7 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4 text-xs"
+          className="xl:col-span-8 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4 text-xs"
         >
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div className="flex flex-wrap gap-2 items-center justify-between border-b border-slate-100 pb-3">
             <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
               <Store className="w-4 h-4 text-indigo-600" />
-              Shopify Store Admin API (Frontend Config)
+              Shopify and connected services
             </div>
             <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg">
               <button
@@ -314,10 +315,11 @@ export default function SettingsView({
 
           <div className="grid sm:grid-cols-2 gap-4">
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">
+              <label htmlFor="setup-1" className="block font-semibold text-slate-700 mb-1">
                 Shopify Store Domain *
               </label>
               <input
+                id="setup-1"
                 disabled={!canEdit}
                 placeholder="my-dummy-store.myshopify.com"
                 value={shopifyDomain}
@@ -326,20 +328,23 @@ export default function SettingsView({
               />
             </div>
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">
+              <label htmlFor="setup-2" className="block font-semibold text-slate-700 mb-1">
                 Admin API Access Token (`shpat_...`) *
               </label>
               <div className="relative">
                 <input
+                  id="setup-2"
                   type={showToken ? 'text' : 'password'}
                   disabled={!canEdit}
                   placeholder={shopifyTokenPreview || 'shpat_xxxxxxxxxxxxxxxxxxxxxxxx'}
+                  data-agent-secret=""
                   value={shopifyToken}
                   onChange={(e) => setShopifyToken(e.target.value)}
                   className="w-full pl-3 pr-9 py-2 border border-slate-300 rounded-lg font-mono"
                 />
                 <button
                   type="button"
+                  aria-label={showToken ? 'Hide token' : 'Show token'}
                   onClick={() => setShowToken(!showToken)}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
                   title={showToken ? 'Hide token' : 'Show token'}
@@ -349,10 +354,11 @@ export default function SettingsView({
               </div>
             </div>
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">
+              <label htmlFor="setup-3" className="block font-semibold text-slate-700 mb-1">
                 Shopify Admin API Version
               </label>
               <select
+                id="setup-3"
                 disabled={!canEdit}
                 value={shopifyApiVersion}
                 onChange={(e) => setShopifyApiVersion(e.target.value)}
@@ -364,10 +370,11 @@ export default function SettingsView({
               </select>
             </div>
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">
+              <label htmlFor="setup-4" className="block font-semibold text-slate-700 mb-1">
                 Storefront URL (Preview & Live Links)
               </label>
               <input
+                id="setup-4"
                 disabled={!canEdit}
                 placeholder="https://my-dummy-store.myshopify.com"
                 value={shopifyStorefrontUrl}
@@ -376,10 +383,11 @@ export default function SettingsView({
               />
             </div>
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">
+              <label htmlFor="setup-5" className="block font-semibold text-slate-700 mb-1">
                 Online Store Publication ID (Auto-Detected on Test)
               </label>
               <input
+                id="setup-5"
                 disabled={!canEdit}
                 placeholder="gid://shopify/Publication/... (optional)"
                 value={publicationId}
@@ -388,15 +396,18 @@ export default function SettingsView({
               />
             </div>
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">
-                Claude Engine Mode ({integrations?.claude?.activeEngine === 'cli'
+              <label htmlFor="setup-6" className="block font-semibold text-slate-700 mb-1">
+                Claude Engine Mode (
+                {integrations?.claude?.activeEngine === 'cli'
                   ? 'Claude CLI active ✓'
                   : integrations?.claude?.activeEngine === 'api'
-                  ? 'API Key active ✓'
-                  : 'Deterministic fallback'})
+                    ? 'API Key active ✓'
+                    : 'Deterministic fallback'}
+                )
               </label>
-              <div className="flex gap-2">
+              <div className="grid gap-2">
                 <select
+                  id="setup-6"
                   disabled={!canEdit}
                   value={claudeMode}
                   onChange={(e) => setClaudeMode(e.target.value as 'auto' | 'cli' | 'api')}
@@ -408,6 +419,7 @@ export default function SettingsView({
                 </select>
                 <input
                   disabled={!canEdit || claudeMode === 'api'}
+                  aria-label="Claude CLI command"
                   placeholder="claude"
                   value={claudeCliPath}
                   onChange={(e) => setClaudeCliPath(e.target.value)}
@@ -417,10 +429,11 @@ export default function SettingsView({
               </div>
             </div>
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">
+              <label htmlFor="setup-7" className="block font-semibold text-slate-700 mb-1">
                 Claude AI API Key (Optional if using Claude CLI)
               </label>
               <input
+                id="setup-7"
                 type="password"
                 disabled={!canEdit}
                 placeholder={
@@ -428,6 +441,7 @@ export default function SettingsView({
                     ? 'Configured ✓ (enter to replace)'
                     : 'Optional — leave blank to use Claude CLI'
                 }
+                data-agent-secret=""
                 value={anthropicApiKey}
                 onChange={(e) => setAnthropicApiKey(e.target.value)}
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
@@ -437,10 +451,11 @@ export default function SettingsView({
 
           <div className="grid sm:grid-cols-2 gap-4 pt-1 border-t border-slate-100">
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">
+              <label htmlFor="setup-8" className="block font-semibold text-slate-700 mb-1">
                 Slack Incoming Webhook URL
               </label>
               <input
+                id="setup-8"
                 type="password"
                 disabled={!canEdit}
                 placeholder={
@@ -448,19 +463,23 @@ export default function SettingsView({
                     ? 'Configured ✓'
                     : 'https://hooks.slack.com/services/...'
                 }
+                data-agent-secret=""
                 value={slackWebhookUrl}
                 onChange={(e) => setSlackWebhookUrl(e.target.value)}
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono"
               />
             </div>
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">
-                Google Service Account JSON {googleSaSet ? '(Configured ✓)' : '(For 6 Sheets & Drive)'}
+              <label htmlFor="setup-9" className="block font-semibold text-slate-700 mb-1">
+                Google Service Account JSON{' '}
+                {googleSaSet ? '(Configured ✓)' : '(For 6 Sheets & Drive)'}
               </label>
               <textarea
+                id="setup-9"
                 rows={2}
                 disabled={!canEdit}
                 placeholder='Paste {"type":"service_account",...} JSON here'
+                data-agent-secret=""
                 value={googleSaJson}
                 onChange={(e) => setGoogleSaJson(e.target.value)}
                 className="w-full px-3 py-1.5 border border-slate-300 rounded-lg font-mono text-[11px]"
@@ -471,10 +490,11 @@ export default function SettingsView({
           {/* Optional Private Microsoft OneDrive / SharePoint Graph API */}
           <div className="grid sm:grid-cols-3 gap-3 pt-1 border-t border-slate-100">
             <div>
-              <label className="block font-semibold text-slate-600 mb-1">
+              <label htmlFor="setup-10" className="block font-semibold text-slate-600 mb-1">
                 MS Graph Tenant ID (Optional)
               </label>
               <input
+                id="setup-10"
                 disabled={!canEdit}
                 placeholder="Private OneDrive only"
                 value={msTenantId}
@@ -483,10 +503,11 @@ export default function SettingsView({
               />
             </div>
             <div>
-              <label className="block font-semibold text-slate-600 mb-1">
+              <label htmlFor="setup-11" className="block font-semibold text-slate-600 mb-1">
                 MS Graph Client ID (Optional)
               </label>
               <input
+                id="setup-11"
                 disabled={!canEdit}
                 placeholder="Private OneDrive only"
                 value={msClientId}
@@ -495,13 +516,15 @@ export default function SettingsView({
               />
             </div>
             <div>
-              <label className="block font-semibold text-slate-600 mb-1">
+              <label htmlFor="setup-12" className="block font-semibold text-slate-600 mb-1">
                 MS Graph Secret (Optional)
               </label>
               <input
+                id="setup-12"
                 type="password"
                 disabled={!canEdit}
                 placeholder="Private OneDrive only"
+                data-agent-secret=""
                 value={msClientSecret}
                 onChange={(e) => setMsClientSecret(e.target.value)}
                 className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono text-[11px]"
@@ -553,53 +576,59 @@ export default function SettingsView({
                 {testingShopify ? 'Pinging Shopify...' : 'Test Store Connection'}
               </button>
 
-              <button
+              <Button
                 type="submit"
                 disabled={savingConn}
                 className="inline-flex items-center gap-1.5 px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold cursor-pointer"
               >
                 <Plug className="w-3.5 h-3.5" />
                 {savingConn ? 'Saving...' : 'Save & Activate Connection'}
-              </button>
+              </Button>
             </div>
           )}
         </form>
 
         {/* Right: Quick Dummy Store Setup Checklist */}
-        <div className="lg:col-span-5 bg-slate-950 text-slate-200 p-6 rounded-2xl border border-slate-800 space-y-3 text-xs">
-          <div className="flex items-center gap-2 text-sm font-bold text-white">
-            <HelpCircle className="w-4 h-4 text-emerald-400" />
-            Connect Your Dummy / Live Store (Zero Code Editing)
-          </div>
-          <ol className="space-y-2.5 list-decimal list-inside text-slate-300 leading-relaxed">
-            <li>
-              <strong className="text-white">Free Dummy Store:</strong> Open{' '}
-              <code className="text-emerald-300">partners.shopify.com</code> → <em>Stores</em> →{' '}
-              <em>Add store</em> → <em>Create development store</em>.
-            </li>
-            <li>
-              <strong className="text-white">Create Custom App:</strong> In Shopify Admin →{' '}
-              <em>Settings</em> → <em>Apps and sales channels</em> → <em>Develop apps</em> →{' '}
-              <em>Create an app</em>.
-            </li>
-            <li>
-              <strong className="text-white">Grant Admin API Scopes (Unicommerce Safe):</strong>{' '}
-              Enable <code className="text-sky-300">read_products</code>,{' '}
-              <code className="text-sky-300">write_products</code>,{' '}
-              <code className="text-sky-300">read_publications</code>,{' '}
-              <code className="text-sky-300">write_publications</code>,{' '}
-              <code className="text-sky-300">read_files</code>,{' '}
-              <code className="text-sky-300">write_files</code>, and{' '}
-              <code className="text-sky-300">read_inventory</code> (never enable{' '}
-              <code>write_inventory</code>). Install app & copy the <code>shpat_...</code> token.
-            </li>
-            <li>
-              <strong className="text-white">Paste on the Left & Test:</strong> Click{' '}
-              <strong>Test Store Connection</strong> → flip toggle to{' '}
-              <strong>Live / Dummy Store</strong> → click{' '}
-              <strong>Save & Activate Connection</strong>!
-            </li>
-          </ol>
+        <div className="xl:col-span-4">
+          <Collapsible defaultOpen className="panel setup-guide">
+            <CollapsibleTrigger>
+              <HelpCircle size={16} /> Store setup guide
+            </CollapsibleTrigger>
+            <CollapsiblePanel>
+              <ol className="space-y-3 list-decimal list-inside mt-3 text-[13px] muted leading-relaxed">
+                <li>
+                  <strong className="text-slate-900">Free Dummy Store:</strong> Open{' '}
+                  <code className="text-indigo-800">partners.shopify.com</code> → <em>Stores</em> →{' '}
+                  <em>Add store</em> → <em>Create development store</em>.
+                </li>
+                <li>
+                  <strong className="text-slate-900">Create Custom App:</strong> In Shopify Admin →{' '}
+                  <em>Settings</em> → <em>Apps and sales channels</em> → <em>Develop apps</em> →{' '}
+                  <em>Create an app</em>.
+                </li>
+                <li>
+                  <strong className="text-slate-900">
+                    Grant Admin API Scopes (Unicommerce Safe):
+                  </strong>{' '}
+                  Enable <code className="text-indigo-800">read_products</code>,{' '}
+                  <code className="text-indigo-800">write_products</code>,{' '}
+                  <code className="text-indigo-800">read_publications</code>,{' '}
+                  <code className="text-indigo-800">write_publications</code>,{' '}
+                  <code className="text-indigo-800">read_files</code>,{' '}
+                  <code className="text-indigo-800">write_files</code>, and{' '}
+                  <code className="text-indigo-800">read_inventory</code> (never enable{' '}
+                  <code>write_inventory</code>). Install app & copy the <code>shpat_...</code>{' '}
+                  token.
+                </li>
+                <li>
+                  <strong className="text-slate-900">Test the connection</strong> Click{' '}
+                  <strong>Test Store Connection</strong> → flip toggle to{' '}
+                  <strong>Live / Dummy Store</strong> → click{' '}
+                  <strong>Save & Activate Connection</strong>!
+                </li>
+              </ol>
+            </CollapsiblePanel>
+          </Collapsible>
         </div>
       </div>
 
@@ -612,8 +641,9 @@ export default function SettingsView({
               {brands.length} VIP Brands — Live Microsoft Excel / Google Master Sheet Links
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
-              Paste each brand's <strong>Microsoft Excel Online (SharePoint / OneDrive) sharing link</strong>{' '}
-              OR <strong>Google Spreadsheet ID</strong> once. With Auto-Poll ON, any status change to{' '}
+              Paste each brand's{' '}
+              <strong>Microsoft Excel Online (SharePoint / OneDrive) sharing link</strong> OR{' '}
+              <strong>Google Spreadsheet ID</strong> once. With Auto-Poll ON, any status change to{' '}
               <code>Upload</code> or <code>Price Update</code> is detected automatically — no manual
               file uploads needed!
             </p>
@@ -639,10 +669,16 @@ export default function SettingsView({
                 key={b.id}
                 className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2.5 text-xs"
               >
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                <div className="brand-fields">
                   <div className="md:col-span-2">
-                    <label className="block font-semibold text-slate-600 mb-1">Brand Name</label>
+                    <label
+                      htmlFor={`setup-13-${b.id}`}
+                      className="block font-semibold text-slate-600 mb-1"
+                    >
+                      Brand Name
+                    </label>
                     <input
+                      id={`setup-13-${b.id}`}
                       disabled={!canEdit}
                       value={b.name}
                       onChange={(e) => {
@@ -654,8 +690,14 @@ export default function SettingsView({
                     />
                   </div>
                   <div className="md:col-span-2">
-                    <label className="block font-semibold text-slate-600 mb-1">Cloud Source</label>
+                    <label
+                      htmlFor={`setup-14-${b.id}`}
+                      className="block font-semibold text-slate-600 mb-1"
+                    >
+                      Cloud Source
+                    </label>
                     <select
+                      id={`setup-14-${b.id}`}
                       disabled={!canEdit}
                       value={provider}
                       onChange={(e) => {
@@ -673,12 +715,16 @@ export default function SettingsView({
                     </select>
                   </div>
                   <div className="md:col-span-4">
-                    <label className="block font-semibold text-slate-600 mb-1">
+                    <label
+                      htmlFor={`setup-15-${b.id}`}
+                      className="block font-semibold text-slate-600 mb-1"
+                    >
                       {provider === 'microsoft-excel'
                         ? 'Microsoft SharePoint / OneDrive Excel Link'
                         : 'Google Spreadsheet ID'}
                     </label>
                     <input
+                      id={`setup-15-${b.id}`}
                       disabled={!canEdit}
                       placeholder={
                         provider === 'microsoft-excel'
@@ -695,8 +741,14 @@ export default function SettingsView({
                     />
                   </div>
                   <div className="md:col-span-2">
-                    <label className="block font-semibold text-slate-600 mb-1">Sheet Tab Name</label>
+                    <label
+                      htmlFor={`setup-16-${b.id}`}
+                      className="block font-semibold text-slate-600 mb-1"
+                    >
+                      Sheet Tab Name
+                    </label>
                     <input
+                      id={`setup-16-${b.id}`}
                       disabled={!canEdit}
                       value={b.sheetTabName}
                       onChange={(e) => {
@@ -724,14 +776,16 @@ export default function SettingsView({
                         Save
                       </button>
                       {brands.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => deleteBrand(b.id, b.name)}
-                          title="Remove brand"
-                          className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                        <ConfirmAction
+                          title="Remove brand sheet?"
+                          label={`Remove ${b.name} brand sheet`}
+                          message={`Remove "${b.name}" Master Sheet configuration?`}
+                          className="action danger"
+                          confirm="Remove configuration"
+                          onConfirm={() => deleteBrand(b.id)}
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                          <Trash2 size={15} />
+                        </ConfirmAction>
                       )}
                     </div>
                   )}
@@ -766,8 +820,11 @@ export default function SettingsView({
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Target Width (px)</label>
+              <label htmlFor="setup-17" className="block font-semibold text-slate-700 mb-1">
+                Target Width (px)
+              </label>
               <input
+                id="setup-17"
                 type="number"
                 disabled={!canEdit}
                 value={imgCfg.targetWidth}
@@ -776,8 +833,11 @@ export default function SettingsView({
               />
             </div>
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Target Height (px)</label>
+              <label htmlFor="setup-18" className="block font-semibold text-slate-700 mb-1">
+                Target Height (px)
+              </label>
               <input
+                id="setup-18"
                 type="number"
                 disabled={!canEdit}
                 value={imgCfg.targetHeight}
@@ -786,8 +846,11 @@ export default function SettingsView({
               />
             </div>
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Output Format</label>
+              <label htmlFor="setup-19" className="block font-semibold text-slate-700 mb-1">
+                Output Format
+              </label>
               <select
+                id="setup-19"
                 disabled={!canEdit}
                 value={imgCfg.outputFormat}
                 onChange={(e) =>
@@ -800,8 +863,11 @@ export default function SettingsView({
               </select>
             </div>
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Quality (1-100)</label>
+              <label htmlFor="setup-20" className="block font-semibold text-slate-700 mb-1">
+                Quality (1-100)
+              </label>
               <input
+                id="setup-20"
                 type="number"
                 min={50}
                 max={100}
@@ -822,8 +888,11 @@ export default function SettingsView({
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Price Tolerance ($)</label>
+              <label htmlFor="setup-21" className="block font-semibold text-slate-700 mb-1">
+                Price Tolerance ($)
+              </label>
               <input
+                id="setup-21"
                 type="number"
                 step="0.01"
                 disabled={!canEdit}
@@ -833,8 +902,11 @@ export default function SettingsView({
               />
             </div>
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Min Images Required</label>
+              <label htmlFor="setup-22" className="block font-semibold text-slate-700 mb-1">
+                Min Images Required
+              </label>
               <input
+                id="setup-22"
                 type="number"
                 min={1}
                 disabled={!canEdit}
@@ -859,14 +931,14 @@ export default function SettingsView({
 
           {canEdit && (
             <div className="pt-2 flex justify-end">
-              <button
+              <Button
                 type="submit"
                 disabled={savingPolicy}
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold cursor-pointer"
               >
                 <Save className="w-3.5 h-3.5" />
                 {savingPolicy ? 'Saving...' : 'Save Image & QA Rules'}
-              </button>
+              </Button>
             </div>
           )}
         </div>

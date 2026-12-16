@@ -9,6 +9,10 @@ const apiTarget = `http://localhost:${process.env.PORT || 3001}`;
 export default defineConfig({
   root: path.resolve(__dirname),
   plugins: [react()],
+  resolve: {
+    // Tailwind 3's package entry is JavaScript and its default stylesheet omits cascade layers.
+    alias: [{ find: /^tailwindcss$/, replacement: path.resolve(__dirname, 'src/tailwind.css') }],
+  },
   css: {
     postcss: {
       plugins: [

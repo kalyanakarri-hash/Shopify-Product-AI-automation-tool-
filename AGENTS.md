@@ -2,6 +2,11 @@
 
 Project instructions for every agent (Claude Code reads them through `CLAUDE.md`).
 
+## ui-sdk
+
+Before using ui-sdk, follow the `ui-sdk` skill if installed and read `node_modules/@ui-sdk/react/docs/llms.txt`.
+When building a new component, also search `node_modules/@ui-sdk/react/docs/core.md` by heading and read `node_modules/@ui-sdk/react/docs/rendering.md`.
+
 ## Ops skills: `vip-ops-skills` pack
 Catalog operations use the `vip-*` skills from the separate `vip-ops-skills` repo. They are installed here for Claude Code (`.claude/skills/`) and Codex / Antigravity (`.agents/skills/`) with `npx skills`. Do not edit the installed copies: change the pack repo, then update.
 - `vip-ops-core`: rules for every catalog task. Read first.
