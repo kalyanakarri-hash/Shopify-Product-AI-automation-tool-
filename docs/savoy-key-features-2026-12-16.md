@@ -1,5 +1,15 @@
 # Savoy Paris key features · 16 December 2026
 
+## Live delivery, returns, support and size links
+
+The [live theme section](https://github.com/bombaydc/vip/commit/c603d109) now shows delivery and seven-day return details, the terms link and customer support contacts on all nine launch products. The [theme changelog](https://github.com/bombaydc/vip/commit/58f4a0c5) records the release.
+
+Montre and Marais each link Cabin, Medium and Large while retaining the selected colour. Montre Hybrid, Marais Rolling Tote and Concorde Cabin remain standalone. The theme supplies these defaults without modifying the product records. The [48-SKU comparison](savoy-upload-comparison-2026-12-16.csv) describes stored Shopify fields, so blank fields there can still have visible content on the storefront.
+
+The [live QA report](savoy-policy-size-live-qa-2026-12-16.csv) covers 18 colours at 1440 × 900 and 390 × 844 in Chromium with mobile touch emulation. All 36 checks passed, including accordion text, support links and feature counts. All 24 size changes retained the expected colour and variant ID. Requests that encountered connection checks passed on retry.
+
+The [client note](savoy-client-inputs-2026-12-16.md) covers expandability and optional descriptions. Use the supplied measurements and leave unspecified attributes blank. The earlier audit records historical gaps. Individual feature cards use text only. The separate Specifications image serves a different purpose.
+
 ## Live cleanup after the consistency review
 
 The approved filter now skips listing entries without a title or description before counting the cards. Across the nine launch products, 25 of 42 cards remain visible. Shopify retains the original 17 title-only entries. The filter leaves curated highlights alone.

@@ -1,0 +1,19 @@
+SKU,Colour,Product URL,Desktop,Mobile,Size clicked on desktop,Size tapped on mobile,Matching colour on arrival
+MONHBDCBGRN,Green,https://vipbags.com/products/savoy-paris-montre-hybrid?variant=50640926736455&brand=savoy-paris,Pass,Pass,Standalone,Standalone,N/A
+MONHBDCBNVY,Navy,https://vipbags.com/products/savoy-paris-montre-hybrid?variant=50640927752263&brand=savoy-paris,Pass,Pass,Standalone,Standalone,N/A
+MONT8WCBGRN,Green,https://vipbags.com/products/savoy-paris-montre-cabin?variant=50640969695303&brand=savoy-paris,Pass,Pass,MONT8WMDGRN,MONT8WMDGRN,Green
+MONT8WCBNVY,Navy,https://vipbags.com/products/savoy-paris-montre-cabin?variant=50640969728071&brand=savoy-paris,Pass,Pass,MONT8WMDNVY,MONT8WMDNVY,Navy
+MONT8WMDGRN,Green,https://vipbags.com/products/savoy-paris-montre-medium?variant=50641009737799&brand=savoy-paris,Pass,Pass,MONT8WLGGRN,MONT8WLGGRN,Green
+MONT8WMDNVY,Navy,https://vipbags.com/products/savoy-paris-montre-medium?variant=50641010262087&brand=savoy-paris,Pass,Pass,MONT8WLGNVY,MONT8WLGNVY,Navy
+MONT8WLGGRN,Green,https://vipbags.com/products/savoy-paris-montre-large?variant=50641055580231&brand=savoy-paris,Pass,Pass,MONT8WCBGRN,MONT8WCBGRN,Green
+MONT8WLGNVY,Navy,https://vipbags.com/products/savoy-paris-montre-large?variant=50641056104519&brand=savoy-paris,Pass,Pass,MONT8WCBNVY,MONT8WCBNVY,Navy
+TEMARACRBLK,Black,https://vipbags.com/products/savoy-paris-marais-rolling-tote?variant=50641095163975&brand=savoy-paris,Pass,Pass,Standalone,Standalone,N/A
+TEMARACRIVY,Ivory,https://vipbags.com/products/savoy-paris-marais-rolling-tote?variant=50641095688263&brand=savoy-paris,Pass,Pass,Standalone,Standalone,N/A
+MARACLCBBLK,Black,https://vipbags.com/products/savoy-paris-marais-cabin?variant=50641123016775&brand=savoy-paris,Pass,Pass,MARACLMDBLK,MARACLMDBLK,Black
+MARACLCBIVY,Ivory,https://vipbags.com/products/savoy-paris-marais-cabin?variant=50641123901511&brand=savoy-paris,Pass,Pass,MARACLMDIVY,MARACLMDIVY,Ivory
+MARACLMDBLK,Black,https://vipbags.com/products/savoy-paris-marais-medium?variant=50641153261639&brand=savoy-paris,Pass,Pass,MARACLLGBLK,MARACLLGBLK,Black
+MARACLMDIVY,Ivory,https://vipbags.com/products/savoy-paris-marais-medium?variant=50641153785927&brand=savoy-paris,Pass,Pass,MARACLLGIVY,MARACLLGIVY,Ivory
+MARACLLGBLK,Black,https://vipbags.com/products/savoy-paris-marais-large?variant=50641187864647&brand=savoy-paris,Pass,Pass,MARACLCBBLK,MARACLCBBLK,Black
+MARACLLGIVY,Ivory,https://vipbags.com/products/savoy-paris-marais-large?variant=50641188388935&brand=savoy-paris,Pass,Pass,MARACLCBIVY,MARACLCBIVY,Ivory
+CONCSTCBBLK,Black,https://vipbags.com/products/savoy-paris-concorde-cabin?variant=50641237377095&brand=savoy-paris,Pass,Pass,Standalone,Standalone,N/A
+CONCSTCBGRN,Green,https://vipbags.com/products/savoy-paris-concorde-cabin?variant=50641237966919&brand=savoy-paris,Pass,Pass,Standalone,Standalone,N/A
