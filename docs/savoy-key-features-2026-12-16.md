@@ -1,5 +1,15 @@
 # Savoy Paris key features · 16 December 2026
 
+## Live cleanup after the consistency review
+
+The approved filter now skips listing entries without a title or description before counting the cards. Across the nine launch products, 25 of 42 cards remain visible. Shopify retains the original 17 title-only entries. The filter leaves curated highlights alone.
+
+Montre Hybrid shows four cards. Montre Cabin, Medium and Large and Marais Medium and Large each show three. Marais Rolling Tote, Marais Cabin and Concorde Cabin each show two. The [consistency review](savoy-consistency-2026-12-16.html) captures the earlier live counts and the approved preview.
+
+Only `sections/ui-savoy-pdp.liquid` changed in this release. The live readback matched the deployed file byte for byte. Backup and test records are under `data/runtime/savoy-consistency/live-cleanup/`.
+
+All [36 live checks](savoy-key-features-live-qa-2026-12-16.csv) passed in Chromium at 1440 × 900 and 390 × 844 with touch emulation. Checks included active colour ID, exact title and description pairs in order, desktop layout, mobile swipe and 28px insets. Some requests required a retry or selecting the colour on the product page.
+
 ## Approved carousel release
 
 The live Savoy theme `162415444039` now displays the nine launch products' Key Features above Specifications using the Eiffel Cabin cards. The section reads `custom.feature_list_titles` when curated highlights are absent. It splits each entry at the first spaced hyphen and preserves title-only entries. The previous accordion remains available outside the nine products.
