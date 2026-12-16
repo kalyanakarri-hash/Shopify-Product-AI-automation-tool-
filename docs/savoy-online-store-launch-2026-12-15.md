@@ -16,6 +16,14 @@ The 18 Savoy master-sheet rows were verified as `GO live` and `Active`, with the
 | [Savoy Paris Marais Large](https://vipbags.com/products/savoy-paris-marais-large) | [`MARACLLGBLK`](https://vipbags.com/products/savoy-paris-marais-large?variant=50641187864647), [`MARACLLGIVY`](https://vipbags.com/products/savoy-paris-marais-large?variant=50641188388935) |
 | [Savoy Paris Concorde Cabin](https://vipbags.com/products/savoy-paris-concorde-cabin) | [`CONCSTCBBLK`](https://vipbags.com/products/savoy-paris-concorde-cabin?variant=50641237377095), [`CONCSTCBGRN`](https://vipbags.com/products/savoy-paris-concorde-cabin?variant=50641237966919) |
 
+## Follow-up on 16 December
+
+The [Key Features fix and browser checks](savoy-key-features-2026-12-16.md) cover both colours of all nine products.
+
+The collection handover confirmed that Marais Rolling Tote was already in Savoy Hard Luggage. The team added the other eight products and saved the nine new products after the original nine in the manual order.
+
+Keep the shared Savoy collection template at 12 products per page. The 18-product layout was a preview only. The decision on 16 December closes the pagination request.
+
 ## Local operation records
 
 - All 18 verified storefront variant links (`data/runtime/savoy-shopify-launch-2026-12-15/live-by-sku.csv`)
