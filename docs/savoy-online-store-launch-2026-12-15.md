@@ -22,7 +22,26 @@ The [Key Features fix and browser checks](savoy-key-features-2026-12-16.md) cove
 
 The collection handover confirmed that Marais Rolling Tote was already in Savoy Hard Luggage. The team added the other eight products and saved the nine new products after the original nine in the manual order.
 
-Keep the shared Savoy collection template at 12 products per page. The 18-product layout was a preview only. The decision on 16 December closes the pagination request.
+## Final collection decisions · 16 December
+
+**Pagination.** Keep the shared Savoy template at 18 products per page. All 18 Hard Luggage products fit on one page at review. Shopify synced the change from 12 to 18 independently of the Key Features release. [Theme setting change](https://github.com/bombaydc/vip/commit/6a6e345e)
+
+**Orsay Large.** Keep availability sorting. Shopify’s manual order placed Orsay Large ninth. At review, both colours were unavailable and the other 17 products were available. The theme groups available products first within each page and preserves manual order within each group. This put Orsay Large 18th. Its displayed position can change with availability. [Savoy collection sorting](https://github.com/bombaydc/vip/blob/026d3679/blocks/ui-savoy-collection-new.liquid#L1226-L1238)
+
+Both decisions are closed. Any future change requires development testing and approval before deployment.
+
+## Client confirmations
+
+- **Expander.** For both colours of Marais Medium and Large, the New tab says `Expandable = No` while Key Feature 7 lists a 3.5 cm expander. Confirm whether each size expands and by how much. The storefront holds back this claim for all four SKUs pending confirmation. [Sheet notes](https://docs.google.com/spreadsheets/d/1WZ8wYc48naDC2Q5qOe4xhsaCvg2uhf8Fb2facR0KnEg/edit?gid=1006#gid=1006&range=AE14:AE17)
+- **Capacity and dimensions.** For both colours of the five products below, confirm the listed litres and dimensions, including whether they refer to the same expansion state. The box volume is a cross-check calculated from height × length × width in centimetres divided by 1,000. [Launch readiness review](savoy-launch-readiness-final-2026-12-15.md#capacity-confirmations)
+
+| Product | Listed dimensions (cm) | Listed capacity | Calculated box volume |
+| --- | --- | ---: | ---: |
+| Montre Hybrid | 49 × 35 × 23.5 | 45 L | 40.30 L |
+| Montre Cabin | 49 × 35 × 23.5 | 45 L | 40.30 L |
+| Marais Cabin | 48.5 × 35 × 24 | 41 L | 40.74 L |
+| Marais Medium | 59 × 43 × 27.5 | 73 L | 69.77 L |
+| Marais Large | 69 × 49 × 31 | 110 L | 104.81 L |
 
 ## Local operation records
 
