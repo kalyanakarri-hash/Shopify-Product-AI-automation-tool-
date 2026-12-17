@@ -42,12 +42,33 @@ for (const [agent, dir] of [['Claude Code', '.claude/skills'], ['Codex / Antigra
     'Install the pack (README of vip-ops-skills, "Install").');
 }
 
+// installed copies versus the pack source (read only): a stale install means old rules are being followed
+const srcDir = path.join(ROOT, 'skills-pack', 'skills');
+if (fs.existsSync(srcDir)) {
+  for (const [agent, dir] of [['Claude Code', '.claude/skills'], ['Codex / Antigravity', '.agents/skills']]) {
+    const stale = want.filter((s) => {
+      const a = path.join(srcDir, s, 'SKILL.md'), b = path.join(ROOT, dir, s, 'SKILL.md');
+      return fs.existsSync(a) && fs.existsSync(b) && fs.readFileSync(a, 'utf8').replace(/\r\n/g, '\n') !== fs.readFileSync(b, 'utf8').replace(/\r\n/g, '\n');
+    });
+    add('Skills', `${agent} up to date`, stale.length ? 'WARN' : 'OK', stale.length ? `older than skills-pack/: ${stale.join(', ')}` : 'matches skills-pack/',
+      'Re-run the install command from the repo AGENTS.md (npx skills add ./skills-pack ...).');
+  }
+}
+
+// tool state the price and upload skills must respect (read only; the saved value may lag a running server)
+let poll = 'unknown';
+try { poll = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'runtime', 'state.json'), 'utf8')).autoPollEnabled ? 'ON' : 'OFF'; } catch { /* keep unknown */ }
+add('Tool state', 'Auto-Poll (as saved)', poll === 'ON' ? 'WARN' : 'INFO', poll,
+  'Auto-Poll is ON: rows set to Upload or Price Update run on their own. Pause it on the tool\'s Pipeline page before queueing a batch, and put it back afterwards. Confirm on that page: this is the saved value.');
+
 // ---- 4. Shopify settings (names and sources only) ----
 const e = env(), src = envSources();
 const required = { SHOPIFY_STORE_DOMAIN: true, SHOPIFY_ADMIN_ACCESS_TOKEN: true, SHOPIFY_API_VERSION: false, SHOPIFY_STOREFRONT_URL: false, SHOPIFY_ONLINE_STORE_PUBLICATION_ID: false };
 for (const [k, req] of Object.entries(required)) {
   add('Shopify settings', k, e[k] ? 'OK' : req ? 'MISSING' : 'OPTIONAL', e[k] ? `set (from ${src[k]})` : 'not set',
-    req ? 'See "Setting the keys" in the vip-ops-setup skill. The user sets it; the agent never does.' : 'Optional: product URLs / online-store check need it.');
+    req ? 'See "Setting the keys" in the vip-ops-setup skill. The user sets it; the agent never does.'
+      : k === 'SHOPIFY_ONLINE_STORE_PUBLICATION_ID' ? 'Needed by vip-images-to-live: without it, online-store visibility is unknown and nothing goes live. The user sets it.'
+        : 'Optional: product URLs / online-store check need it.');
 }
 
 // ---- 5. Google key ----
@@ -89,6 +110,8 @@ const w = [16, 36, 9];
 console.log(['Area'.padEnd(w[0]), 'Item'.padEnd(w[1]), 'Result'.padEnd(w[2]), 'Detail'].join(' '));
 for (const r of rows) console.log([r[0].padEnd(w[0]), r[1].padEnd(w[1]), r[2].padEnd(w[2]), r[3]].join(' '));
 const todo = rows.filter((r) => ['FAIL', 'MISSING'].includes(r[2]));
+const warn = rows.filter((r) => r[2] === 'WARN');
 console.log(todo.length ? `\nTo do (${todo.length}):` : '\nAll required checks passed. Nothing was changed.');
 todo.forEach((r, i) => console.log(`${i + 1}. ${r[1]}: ${r[4]}`));
+if (warn.length) { console.log(`\nWarnings (${warn.length}, do not fail the check):`); warn.forEach((r, i) => console.log(`${i + 1}. ${r[1]}: ${r[4]}`)); }
 await exit(todo.length ? 1 : 0);

@@ -37,7 +37,9 @@ const t = (await readTabs([tab]))[tab];
 // ---- undo: put back the "Before" value of every OK cell in the log that still holds what was written ----
 if (opt.undo) {
   const { readCsv } = await import('./vipops.mjs');
-  const log = readCsv(`${OUT}-log.csv`).filter((l) => l.Result === 'OK');
+  // The log only exists after a write finished; the before-snapshot is written first, so a stopped run can still be undone.
+  const logFile = fs.existsSync(`${OUT}-log.csv`) ? `${OUT}-log.csv` : `${OUT}-before.csv`;
+  const log = readCsv(logFile).filter((l) => l.Result === 'OK' || logFile.endsWith('-before.csv'));
   const back = log.filter((l) => {
     const ci = t.col(l.Column), now = t.rows[Number(l.Row) - 1]?.[ci] ?? '';
     return SOURCES[l.Column]?.money ? same(now, l.Written) : String(now).trim() === String(l.Written).trim();
@@ -90,6 +92,10 @@ writeCsv(`${OUT}-plan.csv`, H, plan.map((p) => H.map((h) => p[h] ?? '')));
 const count = plan.reduce((m, p) => ((m[p.Action] = (m[p.Action] || 0) + 1), m), {});
 console.log(`Plan: ${OUT}-plan.csv`);
 console.log(Object.entries(count).map(([k, n]) => `${k} ${n}`).join(' | '));
+// counted three ways so a report never mixes cells, rows and SKUs
+const unit = (list) => `${list.length} cells, ${new Set(list.map((p) => p.Row)).size} rows, ${new Set(list.map((p) => p.SKU)).size} unique SKUs`;
+console.log(`Would be written (FILL/OVERWRITE): ${unit(plan.filter((p) => p.Action === 'FILL' || p.Action === 'OVERWRITE'))}`);
+console.log(`Kept as they are (DIFFERENT): ${unit(plan.filter((p) => p.Action.startsWith('DIFFERENT')))}`);
 
 const todo = plan.filter((p) => p.Action === 'FILL' || p.Action === 'OVERWRITE');
 if (!opt.apply) { console.log(`Dry run: ${todo.length} cells would be written. Nothing was changed.`); await exit(0); }
@@ -101,6 +107,9 @@ if (t.has('Last Updated')) {
   const lu = colLetter(t.col('Last Updated'));
   for (const rowNo of new Set(todo.map((p) => p.Row))) data.push({ range: `'${tab}'!${lu}${rowNo}`, values: [[`'${stamp}`]] });
 }
+// Snapshot first: old value of every cell about to change, so a failed or half-finished write can still be undone.
+writeCsv(`${OUT}-before.csv`, ['Tab', 'Row', 'SKU', 'Column', 'Before', 'Written', 'Read back', 'Result', 'Time'], todo.map((p) => [p.Tab, p.Row, p.SKU, p.Column, p.Sheet, p.Shopify, '', 'OK', stamp]));
+console.log(`Before-snapshot saved: ${OUT}-before.csv`);
 await writeRanges(data);
 const back = await sheets(true).spreadsheets.values.batchGet({ spreadsheetId: SHEET_ID, ranges: todo.map((p) => `'${tab}'!${p.Cell}`), valueRenderOption: 'UNFORMATTED_VALUE' });
 const results = todo.map((p, i) => {
@@ -110,6 +119,6 @@ const results = todo.map((p, i) => {
 });
 writeCsv(`${OUT}-log.csv`, ['Tab', 'Row', 'SKU', 'Column', 'Before', 'Written', 'Read back', 'Result', 'Time'], results);
 const mism = results.filter((r) => r[7] !== 'OK').length;
-console.log(`Wrote ${todo.length} cells on ${new Set(todo.map((p) => p.Row)).size} rows. Read back: ${todo.length - mism} OK, ${mism} mismatch. Log: ${OUT}-log.csv`);
+console.log(`Wrote ${todo.length} cells on ${new Set(todo.map((p) => p.Row)).size} rows (${new Set(todo.map((p) => p.SKU)).size} unique SKUs). Read back: ${todo.length - mism} OK, ${mism} mismatch. Log: ${OUT}-log.csv`);
 console.log('To undo: run again with --undo (dry run), then --undo --apply.');
 await exit(mism ? 1 : 0);

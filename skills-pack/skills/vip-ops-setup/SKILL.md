@@ -21,7 +21,7 @@ Without network reads:
 ```
 node <skill-dir>/scripts/setup-check.mjs --offline
 ```
-It prints a table (OK / MISSING / FAIL / OPTIONAL / SKIPPED) and a numbered **To do** list. It exits with code 0 when all the required checks pass.
+It prints a table (OK / MISSING / FAIL / WARN / INFO / OPTIONAL / SKIPPED) and a numbered **To do** list. It exits with code 0 when all the required checks pass. Two extra lines are read only: **up to date** says whether the installed skills match `skills-pack/` (WARN means re-run the install command from the repo `AGENTS.md`), and **Auto-Poll (as saved)** shows the saved Auto-Poll state (WARN when ON: pause it on the tool's Pipeline page before queueing a batch, and put it back afterwards; the saved value can lag a running server, so confirm on that page). `SHOPIFY_ONLINE_STORE_PUBLICATION_ID` is needed by `vip-images-to-live`; without it nothing goes live.
 
 ### 2. Report
 Show the user the table and the To do list in plain words. For anything about keys, give the steps under "Setting the keys" and let the user do them. Then run the check again.
