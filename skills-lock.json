@@ -134,19 +134,19 @@
       "sourceType": "local"
     },
     "vip-ops-core": {
-      "computedHash": "5441478394b95a08394af3aeb13b33cba14aee8397968d114a598aea5046e933",
+      "computedHash": "c4f3871d5ca5bddd39098e9e0560f65efc909f91cdc6e90ff67ac820ef617e2b",
       "installMode": "copy",
       "source": "./skills-pack",
       "sourceType": "local"
     },
     "vip-ops-setup": {
-      "computedHash": "c76799a864336c62f77c1498d5f6dc76a40774d3ce8d4484d4d23d3fc8c42185",
+      "computedHash": "5d9528764f4bfff682268f7326332dbff814e8fa6d5f2fa89b58a281f0d8846a",
       "installMode": "copy",
       "source": "./skills-pack",
       "sourceType": "local"
     },
     "vip-session-handover": {
-      "computedHash": "0d4b74ab9044c8f6842fadecc245b9b64eba71c67012eb2ba98bdc7ec1c8f187",
+      "computedHash": "2879869db392b97a5e744659fbf651420c5b847114d41d4d8e53cf1e7ec36262",
       "installMode": "copy",
       "source": "./skills-pack",
       "sourceType": "local"
