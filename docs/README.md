@@ -27,7 +27,7 @@ This folder is the preserved knowledge base for continuing work in a new Claude 
 - [AUTOMATION_RULES_AND_FEATURES.md](AUTOMATION_RULES_AND_FEATURES.md): operator-facing rules, statuses, image rules, QA checks.
 - [MASTER_SHEET_SETUP.md](MASTER_SHEET_SETUP.md): live sheet layout, one tab per brand, Google service account setup.
 - [DUMMY_STORE_SETUP.md](DUMMY_STORE_SETUP.md): test store setup.
-- [future-scope/](future-scope/): planned (not built) ideas: master-sheet auto sync, Slack status/price reports.
+- [Future scope](future-scope/) includes master-sheet auto sync, Slack status/price reports and the [automation action and status split](future-scope/automation-action-and-status.md). The split is on hold as of 17 December 2026.
 - Work plans: [caprese-9dec-todo.md](caprese-9dec-todo.md), [vip-10dec-todo.md](vip-10dec-todo.md), reports [caprese-final-report-9dec.md](caprese-final-report-9dec.md), [caprese-purple-report-9dec.md](caprese-purple-report-9dec.md).
 - Root: `CLAUDE.md` (project instructions), `README.md` (original blueprint; partly stale, see `2026-12-08_DRIFT_REPORT.md`).
 - Project skills in `.claude/skills/`: `pdp-image-processing`, `vip-metafields-collections` (schema reference). Reference CSVs in `data/shopify-reference/`.

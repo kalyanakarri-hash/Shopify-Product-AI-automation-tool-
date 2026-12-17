@@ -36,6 +36,7 @@ See the [VIP Ops handover](handover/2026-12-15-vip-ops.md) for the next checks a
 - Handle cut at 48 chars mid-word.
 - Wrong (non-empty) Draft descriptions still fixed by hand (decision 9 Dec).
 - Future scope, unbuilt: [master-sheet auto sync](future-scope/master-sheet-auto-sync.md), [Slack status/price reports](future-scope/slack-status-and-price-reports.md).
+- **On hold from 17 December 2026.** [Automation action, execution status and Shopify status](future-scope/automation-action-and-status.md). Resume only after the operator reopens the work.
 - Root `README.md` is stale (see drift report).
 
 ## Gaps in this knowledge base
