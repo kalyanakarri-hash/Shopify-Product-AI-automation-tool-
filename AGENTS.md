@@ -8,7 +8,7 @@ Before using ui-sdk, follow the `ui-sdk` skill if installed and read `node_modul
 When building a new component, also search `node_modules/@ui-sdk/react/docs/core.md` by heading and read `node_modules/@ui-sdk/react/docs/rendering.md`.
 
 ## Ops skills: `vip-ops-skills` pack
-Catalog operations use the `vip-*` skills from the separate `vip-ops-skills` repo. They are installed here for Claude Code (`.claude/skills/`) and Codex / Antigravity (`.agents/skills/`) with `npx skills`. Do not edit the installed copies: change the pack repo, then update.
+Catalog operations use the `vip-*` skills. The pack's source is the `skills-pack/` folder in this repo (versioned with it; no separate repo). It is installed for Claude Code (`.claude/skills/`) and Codex / Antigravity (`.agents/skills/`) with `npx skills add ./skills-pack -a claude-code -a codex -a antigravity -s "*" -y -p --copy`. The installed copies are git-ignored, so re-run that command after every pull. Do not edit the installed copies: change `skills-pack/`, run `node skills-pack/tools/check.mjs`, then reinstall.
 - `vip-ops-core`: rules for every catalog task. Read first.
 - `vip-ops-setup`: read-only setup check (tools, skills, where keys come from, Shopify and sheet access). Agents never create, edit or print keys; the user sets them.
 - `vip-client-price-update`: re-price existing products from a client sheet's highlighted rows.

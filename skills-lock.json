@@ -104,75 +104,75 @@
       "sourceType": "github"
     },
     "vip-client-price-update": {
-      "computedHash": "d727f9f4c7f5c1d645a487f316ffc35e30f7732616fe9c158482cf960a09d273",
+      "computedHash": "2f535d9d69bcfa198441fe7228830acea7da0cf14118cc4eb345d3e2db4256e1",
       "installMode": "copy",
-      "source": "../vip-ops-skills",
+      "source": "./skills-pack",
       "sourceType": "local"
     },
     "vip-daily-product-update-report": {
-      "computedHash": "0b5062c2f0329f3da2fcb00ce6128ce0f8e14e119b2764eb23ab22e9cecb2834",
+      "computedHash": "1b9a11331b0dfa49ffb450146efae2f8ba670657f45658cb395eb7c8bed99dbc",
       "installMode": "copy",
-      "source": "../vip-ops-skills",
+      "source": "./skills-pack",
       "sourceType": "local"
     },
     "vip-images-to-live": {
-      "computedHash": "840bb774f20471ff65ecb8095f4860e0d7292e8805ac05a48b3e7ee2de7872e5",
+      "computedHash": "4447a1b53962f70c51dcd9cf962b20b61bf69b513a998d7cc8a2a94cc0066c84",
       "installMode": "copy",
-      "source": "../vip-ops-skills",
+      "source": "./skills-pack",
       "sourceType": "local"
     },
     "vip-master-sheet-backfill": {
-      "computedHash": "fd134c0fc4f09883d37bae99f24a5ea1c57a498c6b1ad99bb0d33b441b09367b",
+      "computedHash": "dc5df9dc9e56c2e3c5effb1557035d0722507e4bffd7a9832fd948f2f2b68fa7",
       "installMode": "copy",
-      "source": "../vip-ops-skills",
+      "source": "./skills-pack",
       "sourceType": "local"
     },
     "vip-new-sku-onboarding": {
-      "computedHash": "f1a8d7fa5927c508ffef1b0d9a28ddb610b0b926670ac3b0a29746b86bf74102",
+      "computedHash": "07c00a6c7a5857b6365e0b16efc5cdd3feec4906b547ee3b5b834eb25500fcb7",
       "installMode": "copy",
-      "source": "../vip-ops-skills",
+      "source": "./skills-pack",
       "sourceType": "local"
     },
     "vip-ops-core": {
       "computedHash": "63f3cb7532251faa591e3ea38973bbd351bd89ec6f2141ced2a6c68740c6ae56",
       "installMode": "copy",
-      "source": "../vip-ops-skills",
+      "source": "./skills-pack",
       "sourceType": "local"
     },
     "vip-ops-setup": {
-      "computedHash": "ff577018dc9c3bcde17681fc62494ac30e69620e961d32dc374e7f1c7e728815",
+      "computedHash": "4dc2f2637cd6e6fbca7275e5ed54c9b5b48299635cd0a7584955c6d2fcd3a245",
       "installMode": "copy",
-      "source": "../vip-ops-skills",
+      "source": "./skills-pack",
       "sourceType": "local"
     },
     "vip-session-handover": {
-      "computedHash": "8463dd67847783f8331ae87c229680e4b55209384abab969abaf887289d07071",
+      "computedHash": "563b43dc3add05352d48e1e687314f9e4fea5a04a7605a55c3ea2077e2adca1b",
       "installMode": "copy",
-      "source": "../vip-ops-skills",
+      "source": "./skills-pack",
       "sourceType": "local"
     },
     "vip-shopify-field-patch": {
-      "computedHash": "7c5ddc6c5da8e3b0e9add8d287168f66c130b155e2ebe4f28babf542e087b98b",
+      "computedHash": "b9b0a6a02dd73db300637f685b97ddeae768507bc1c20c4d4dc5ca7d76567820",
       "installMode": "copy",
-      "source": "../vip-ops-skills",
+      "source": "./skills-pack",
       "sourceType": "local"
     },
     "vip-sku-status-audit": {
-      "computedHash": "8eb8bf55fd2d047845388d8bf6b8245e44d466efef7b48ca00220e19f909a44a",
+      "computedHash": "e269297768295cf17b47ec4dcc288d548f673298c15b8911a2c65a9659dd38c1",
       "installMode": "copy",
-      "source": "../vip-ops-skills",
+      "source": "./skills-pack",
       "sourceType": "local"
     },
     "vip-slack-task-intake": {
-      "computedHash": "60580370ead3546325da87f5debbb168f8cfd9d97ef94b01cb6ac450107fc897",
+      "computedHash": "e298ecf7b40c015ec297a0100aeb31214386acf5632bbd7a7210ca55ff0fbf62",
       "installMode": "copy",
-      "source": "../vip-ops-skills",
+      "source": "./skills-pack",
       "sourceType": "local"
     },
     "vip-variant-publish-control": {
-      "computedHash": "515da60a72fab4e68ad3cb454961f19dff5ed5403ff760a6f7253911c94a5b33",
+      "computedHash": "7b9687d9e628a50d0bbeb338a0fca71290d003826c26668a27ed889acac0ea42",
       "installMode": "copy",
-      "source": "../vip-ops-skills",
+      "source": "./skills-pack",
       "sourceType": "local"
     },
     "why": {

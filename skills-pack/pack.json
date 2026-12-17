@@ -1,0 +1,24 @@
+{
+  "name": "vip-ops-skills",
+  "version": "0.5.6",
+  "description": "VIP Bags Shopify catalog operations skills. One source for Claude Code, Codex and Antigravity.",
+  "skills": [
+    "vip-ops-core",
+    "vip-ops-setup",
+    "vip-client-price-update",
+    "vip-sku-status-audit",
+    "vip-new-sku-onboarding",
+    "vip-shopify-field-patch",
+    "vip-master-sheet-backfill",
+    "vip-variant-publish-control",
+    "vip-images-to-live",
+    "vip-daily-product-update-report",
+    "vip-session-handover",
+    "vip-slack-task-intake"
+  ],
+  "agents": [
+    "claude-code",
+    "codex",
+    "antigravity"
+  ]
+}
