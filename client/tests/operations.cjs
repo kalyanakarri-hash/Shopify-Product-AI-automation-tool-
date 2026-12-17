@@ -466,6 +466,54 @@ async function verify() {
     }
     assert.deepEqual(errors, []);
     console.log('Responsive and permission checks passed');
+    const failedPath = /\/api\/(system\/status|sheet)$/;
+    await page.route(failedPath, route => route.fulfill({
+      status: route.request().url().endsWith('/sheet') ? 429 : 504,
+      json: { error: 'private-response-marker' },
+    }));
+    await page.reload();
+    await page.getByText('2 connection issues detected').waitFor();
+    await page.getByText('Automation Center is unavailable.').waitFor();
+    assert.equal(await btn(/Retry/).count(), 0);
+    const details = btn('Details');
+    const panel = page.getByRole('dialog', { name: /Connection issues/ });
+    await details.hover();
+    await panel.waitFor();
+    await page.mouse.move(1, 1);
+    await panel.waitFor({ state: 'hidden' });
+    await details.hover();
+    await panel.waitFor();
+    await details.click();
+    await page.mouse.move(1, 1);
+    await pause(400);
+    assert(await panel.isVisible(), 'Click should pin the hover preview');
+    await panel.getByText('Technical details').click();
+    const diagnostics = await panel.locator('pre').innerText();
+    assert.match(diagnostics, /GET \/api\/sheet .*HTTP 429/);
+    assert.match(diagnostics, /GET \/api\/system\/status .*HTTP 504/);
+    assert(!diagnostics.includes('private-response-marker'));
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: async text => { window.copied = text; } },
+      });
+    });
+    await btn('Copy diagnostics').click();
+    assert.equal(await page.evaluate(() => window.copied), diagnostics);
+    await page.keyboard.press('Escape');
+    await panel.waitFor({ state: 'hidden' });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await details.focus();
+    await page.keyboard.press('Enter');
+    await panel.waitFor();
+    const bounds = await panel.boundingBox();
+    assert(bounds.x >= 0 && bounds.x + bounds.width <= 390);
+    await btn('Close details').click();
+    await page.unroute(failedPath);
+    await page.reload();
+    await page.locator('main h1').waitFor();
+    assert.equal(await details.count(), 0);
+    assert.deepEqual(errors, []);
+    console.log('Connection issue checks passed');
   } finally {
     await browser.close();
   }

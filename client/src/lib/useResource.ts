@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { apiFetch } from './api';
+import { ApiError, apiFetch } from './api';
+
+export type ResourceIssue = { path: string; status?: number; time: Date; invalidResponse: boolean };
 
 export function useResource<T>(path: string) {
   const [data, setData] = useState<T>();
-  const [failed, setFailed] = useState(false);
+  const [issue, setIssue] = useState<ResourceIssue>();
   const current = useRef<AbortController | null>(null);
   const mounted = useRef(false);
 
@@ -16,12 +18,16 @@ export function useResource<T>(path: string) {
       const result = await apiFetch<T>(path, { signal: controller.signal });
       if (!controller.signal.aborted) {
         setData(result);
-        setFailed(false);
+        setIssue(undefined);
       }
     } catch (error) {
       if (!controller.signal.aborted) {
-        setFailed(true);
-        console.error('Could not load', path, error);
+        setIssue({
+          path: path.split('?')[0],
+          status: error instanceof ApiError ? error.status : undefined,
+          time: new Date(),
+          invalidResponse: error instanceof SyntaxError,
+        });
       }
     }
   }, [path]);
@@ -35,5 +41,5 @@ export function useResource<T>(path: string) {
     };
   }, [refresh]);
 
-  return { data, failed, refresh };
+  return { data, issue, refresh };
 }

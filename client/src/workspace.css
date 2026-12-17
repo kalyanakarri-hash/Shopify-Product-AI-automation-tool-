@@ -76,8 +76,17 @@ h2 { font-size: 1rem; font-weight: 650; }
 .workflow[open] svg { transform: rotate(180deg); }
 .result-item { content-visibility: auto; contain-intrinsic-block-size: auto 230px; }
 .run-progress { width: 100%; display: block; }
-.load-error { padding: 12px; margin-bottom: 12px; color: #942441; background: #ffebef; border-radius: 8px; }
-.load-error button { font-weight: 700; text-decoration: underline; margin-left: 10px; }
+.connection-summary { display: flex; align-items: center; gap: 8px; padding: 6px 12px; margin-bottom: 12px; color: #942441; background: #ffebef; border-radius: 8px; font-size: 13px; }
+.connection-summary > svg { flex: none; }
+.connection-summary button, .connection-panel button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px; font-weight: 600; }
+.connection-summary button { margin-left: auto; }
+.connection-panel { z-index: 100; width: min(360px, 100vw - 24px); max-height: min(70dvh, 520px); overflow: auto; background: white; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 32px #111c3226; padding: 10px 16px; color: var(--ink); font-size: 13px; }
+.connection-panel button, .connection-panel summary { color: var(--accent); cursor: pointer; }
+.connection-item, .connection-panel details { padding: 10px 0; border-top: 1px solid var(--line); }
+.connection-item strong { color: #942441; }
+.connection-item small, .connection-panel pre { color: var(--muted); font-size: 12px; }
+.connection-panel pre { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 6px; }
+.connection-panel [role=status] { margin-left: 8px; }
 .signin, .session-loading { min-height: 100dvh; display: grid; place-items: center; padding: 20px; }
 .signin { background: linear-gradient(110deg,#101c34 0 38%,#edf2f8 38%); }
 .signin-card { background: #fff; border: 1px solid var(--line); border-radius: 18px; max-width: 430px; padding: clamp(22px, 5vw, 40px); box-shadow: 0 24px 75px #101c3420; }

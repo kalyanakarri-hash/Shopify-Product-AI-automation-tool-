@@ -24,6 +24,7 @@ import PipelineDashboard, { type SystemStatus } from './components/PipelineDashb
 
 const MobileNavigation = lazy(() => import('./components/MobileNavigation'));
 const Notifications = lazy(() => import('./components/Notifications'));
+const ConnectionIssues = lazy(() => import('./components/ConnectionIssues'));
 const narrow = window.matchMedia('(max-width: 1023px)');
 
 const loadView = {
@@ -252,22 +253,26 @@ export default function Workspace({ user, onLogout }: { user: AuthUser; onLogout
       </div>
     </div>
   );
-  const waiting =
-    ((activeTab === 'dashboard' || activeTab === 'settings') && !status) ||
-    (activeTab === 'sheet' && !sheet) ||
-    (activeTab === 'qa' && (!reports || !sheet));
+  const required = {
+    dashboard: [system], settings: [system], sheet: [sheets], qa: [qa, sheets], export: [], admin: [],
+  }[activeTab];
+  const waiting = required.some(source => !source.data);
+  const unavailable = required.some(source => !source.data && source.issue);
+  const viewName = navItems.find(item => item.id === activeTab)?.label;
   const loading = (
     <div role="status" className="panel muted">
-      Loading {navItems.find((item) => item.id === activeTab)?.label}…
+      {unavailable ? `${viewName} is unavailable.` : `Loading ${viewName}…`}
     </div>
   );
-  const sources = {
-    'store status': system,
-    'brand sheets': sheets,
-    'run history': runs,
+  const issues = Object.entries({
+    'Store status': system,
+    'Brand sheets': sheets,
+    'Run history': runs,
     'QA reports': qa,
     'Slack notifications': messages,
-  };
+  }).flatMap(([name, source]) =>
+    source.issue ? [{ ...source.issue, name, stale: Boolean(source.data) }] : [],
+  );
   return (
     <div className="workspace">
       <aside className="desktop-rail">{navigation}</aside>
@@ -280,7 +285,7 @@ export default function Workspace({ user, onLogout }: { user: AuthUser; onLogout
           )}
           <span className="environment" data-mode={status?.integrations.mode}>
             {!status
-              ? 'Checking mode…'
+              ? system.issue ? 'Mode unavailable' : 'Checking mode…'
               : status.integrations.mode === 'live'
                 ? 'Live production'
                 : 'Simulation sandbox'}
@@ -291,14 +296,10 @@ export default function Workspace({ user, onLogout }: { user: AuthUser; onLogout
           </span>
           <span className="ml-auto truncate hidden sm:block">{user.name}</span>
         </div>
-        {Object.entries(sources).map(
-          ([name, source]) =>
-            source.failed && (
-              <div key={name} className="load-error" role="alert">
-                Could not refresh {name}. {source.data && 'Showing the last available data.'}
-                <button onClick={source.refresh}>Retry</button>
-              </div>
-            ),
+        {issues.length > 0 && (
+          <Suspense fallback={null}>
+            <ConnectionIssues issues={issues} />
+          </Suspense>
         )}
         <ViewBoundary key={activeTab}>
           <Suspense fallback={loading}>
