@@ -16,4 +16,6 @@ exports/price-update/
 exports/sku-status/
 exports/onboarding/
 .agents/
-.opencode 
+.opencode
+exports/slack-intake/
+docs/handover/

@@ -20,6 +20,7 @@ Catalog operations use the `vip-*` skills from the separate `vip-ops-skills` rep
 - `vip-images-to-live`: readiness check, queue `Image Upload`, take ready Draft products live.
 - `vip-daily-product-update-report`: the daily product update text and a links file. Read only.
 - `vip-session-handover`: handover notes in `docs/handover/`; read them at the start of a session.
+- `vip-slack-task-intake`: finds Slack tasks that tag the user, drafts a plan and estimate for approval; posts in the thread only after the user says yes.
 
 ## Shopify draft review before publishing
 
