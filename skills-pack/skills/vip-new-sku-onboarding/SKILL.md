@@ -12,6 +12,7 @@ Read the `vip-ops-core` skill first. Its rules apply here.
 ## Rules from past runs
 
 - **Check Shopify before adding anything.** `Upload` on an existing SKU makes a duplicate product. If Shopify cannot be checked, nothing is marked READY and `Upload` is refused.
+- **A new SKU of an existing style is not a new product.** If the product handle already exists on Shopify (any status, including Archived), or a sibling colour is already there, the row is `BLOCKED` as `NEW COLOUR OF AN EXISTING PRODUCT`. Never `Upload` it: it would create a second product. It goes through a variant review instead. If the handle lookup fails, the row is blocked too.
 - **Right tab only**: a Savoy Paris row goes in `Savoy Paris`, never `VIP`, even if both are in one client file.
 - **Capacity must fit the dimensions.** VIP 10 Dec: the client sent 1.87 / 2.861 / 4.239 L; the real values were 45 / 69 / 103 L. Clear or fix a capacity that doesn't fit before upload.
 - **Tablet / Laptop Sleeve are Yes/No.** `4.6"` is not a valid value: ask the client.
@@ -30,6 +31,8 @@ Find the tab and header row. For highlighted rows, use `vip-client-price-update`
 node <skill-dir>/scripts/onboard-check.mjs --file "<client.xlsx>" --tab "<tab>" --header-row 1 --brand "<BrandTab>" --all --out <work>
 ```
 Instead of `--all`, use `--skus SKU1,SKU2` or `--fill theme:5:0.6`. It writes `<work>/check.csv`, `groups.csv`, `master-rows.json`, `unmapped-columns.txt` and `summary.txt`.
+
+It also writes `upload-guard.json` (SKU to product handle), used in step 5.
 
 Statuses:
 - `READY`: clean.
@@ -62,10 +65,10 @@ A product with no images yet can be uploaded as a Draft and get images later wit
 ### 5. Pilot 3, then the rest
 Pick one whole product (all its colours), or up to 3 SKUs.
 ```
-node <skill-dir>/scripts/master-rows.mjs status <BrandTab> --only SKU1,SKU2,SKU3 --set Upload
-node <skill-dir>/scripts/master-rows.mjs status <BrandTab> --only SKU1,SKU2,SKU3 --set Upload --apply
+node <skill-dir>/scripts/master-rows.mjs status <BrandTab> --only SKU1,SKU2,SKU3 --set Upload --guard <work>/upload-guard.json
+node <skill-dir>/scripts/master-rows.mjs status <BrandTab> --only SKU1,SKU2,SKU3 --set Upload --guard <work>/upload-guard.json --apply
 ```
-`--set Upload` is refused if any SKU is already on Shopify, or if Shopify can't be checked.
+`--set Upload` is refused if any SKU is already on Shopify, if a product of the same style (handle) already exists, if the SKU is not in the guard file, if `--guard` is missing, or if Shopify can't be checked. The handle check runs again right at this step, so it catches a product created after step 2.
 
 Then tell the user, in plain steps:
 1. Open the tool, go to **Automation Center**, and run for this brand.

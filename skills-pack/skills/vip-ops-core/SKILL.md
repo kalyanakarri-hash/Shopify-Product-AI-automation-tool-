@@ -43,6 +43,16 @@ Every task that changes Shopify or the master sheet goes through these steps, in
 6. **Keep the undo data** (old values) next to the log.
 7. **Final report** in `docs/`, with what was done, what was not and why, and what needs a client check.
 
+## Completion claims
+
+Before saying a task is done, finished or verified, the report must answer three questions:
+
+1. **Which exact SKUs changed?** List them, or point to the log file. Count cells, rows, unique SKUs and products separately; do not mix them.
+2. **Which system confirmed it?** Name each one separately: the sheet, Shopify Admin read-back, the storefront page. A sheet value alone does not prove Shopify, and Admin alone does not prove what a customer sees.
+3. **What is still unchecked?** Say so with a count, for example "5 of 276 live SKUs checked on the website; 271 not checked". Never round unchecked items up to done.
+
+Keep these states apart: staged in the sheet, run in Shopify, read back, checked on the website. Use "done" only for the states that were confirmed.
+
 Any import of a file with `Price Update` rows into the tool **auto-starts the pipeline for every queued row of that brand**. Pilot files must be separate files.
 
 ## Data rules

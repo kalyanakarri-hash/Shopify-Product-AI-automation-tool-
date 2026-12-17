@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.6.0 (2026-12-17), part 1: `vip-images-to-live` release script
+
+First part of 0.6.0 (merged plan items 2 and 3). Other 0.6.0 items are not done yet. Removed code is kept in `archive/2026-12-17-images-to-live-0.6.0.md` with the reason for each block.
+
+- **Sibling safety:** `golive` looks at each product again right before writing (status, all sibling colours, sheet holds, sheet rows). It prints `STOP` with the reason on unknown visibility, a product that is no longer Draft, a blocked sibling or ambiguous sheet rows.
+- **Approved SKUs only:** only the approved SKUs are marked `GO live` in the sheet, not every checked SKU on the product.
+- **Recoverable:** Shopify and sheet results are logged separately (`golive-shopify`, then `golive`). `DONE` only after read-back. A failed sheet write gives `SHEET_PENDING` and a rerun does the sheet step only. `queue` logs `FAILED` instead of `DONE` when the read-back does not match. `undo` also reverts a product whose sheet step never finished.
+- **Unknown visibility:** new verdict `UNKNOWN VISIBILITY`; it is no longer treated as live. Media beyond 30 items is noted.
+- **Completion claims (part 2):** `vip-ops-core` has a new "Completion claims" section: which SKUs, which system confirmed it, what is still unchecked, and four separate states (staged, run, read back, website-checked). Nothing removed.
+- **Price batches (part 3, `vip-client-price-update` only):** `extract.py` writes a `plan.csv.meta.json` (file sha256, modified time, sheet, columns, approved exceptions) and flags repeated EANs (`--ean`). `shopify-price.mjs` has `queue-check <BrandTab>` (Auto-Poll as saved on disk plus every row the tool would run), `apply --retry verify.csv` (retries only MISMATCH SKUs), and `verify` now lists uncovered rows and exits 1 on a mismatch. Replaced code is in `archive/2026-12-17-price-update-0.6.0.md`. Tested: extract on a synthetic workbook and queue-check on the Aristocrat tab (read only). Not tested: `apply --retry` and the new `verify` end (need Shopify writes). Still to do for this item: `vip-ops-setup` and `vip-master-sheet-backfill` parts.
+- **Duplicate guard (part 4, skill side):** `onboard-check` now blocks a new SKU whose product handle already exists on Shopify (any status) or whose sibling colour is already there (`NEW COLOUR OF AN EXISTING PRODUCT`), and blocks when the handle lookup fails. It writes `upload-guard.json`. `master-rows status --set Upload` now requires `--guard` and re-checks the handles live. New shared helper `productsByHandle` (synced to every skill). Replaced text is in `archive/2026-12-17-onboarding-guard-0.6.0.md`. Tested: `productsByHandle` against the live store (finds `vip-shock-edge-cabin`, misses a made-up handle). Also tested read only on 17 Dec: `onboard-check` on a synthetic file (new colour under `vip-shock-edge-cabin` came back BLOCKED, a fresh style REVIEW), and the `Upload` guard on Skybags `WANLUNDWBL` (refused with no `--guard`, refused for an existing handle, refused when missing from the guard file, dry run only for a fresh handle). Nothing was written to Shopify or the sheet. **Not done: the app's server-side guard (concurrent runs, lost-response retries); that is a separate release.**
+- **Self-check line:** updated to the 17 Dec result (Klique `BLOCKED`); old text archived.
+- **Not tested live:** syntax checked only. Test with synthetic data first (Luna Black alone; sheet failure after publish) before any live use.
+
 ## 0.5.6 (2026-12-17)
 
 **Moved the pack into the automation repo.**

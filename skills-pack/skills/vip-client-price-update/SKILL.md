@@ -32,8 +32,10 @@ Tell the user the sheets, fill colours with row counts, and the header row. Find
 
 ### 2. Extract the highlighted rows (read only)
 ```
-python -I <skill-dir>/scripts/extract.py extract "<file.xlsx>" --fill theme:5:0.6 --sku G --mrp J --price L --discount K --header-row 3 --out <work>/plan.csv
+python -I <skill-dir>/scripts/extract.py extract "<file.xlsx>" --fill theme:5:0.6 --sku G --mrp J --price L --discount K --header-row 3 --ean B --exceptions SKU1,SKU2 --out <work>/plan.csv
 ```
+`--ean` flags repeated EANs (some client files repeat them, so match by Seller SKU only, never by barcode). `--exceptions` records SKUs the user approved as exceptions. A `plan.csv.meta.json` is written next to the plan: file path, sha256, modified time, sheet, header row, columns and header text, fill, approved exceptions. Keep it with the report: it is the record of which file revision the prices came from.
+
 Report rows found, price source (formula / typed / no cached value) and every flag. "No cached value" usually means a link to another workbook: ask the client for a values-only copy.
 
 ### 3. Compare with Shopify (read only)
@@ -41,6 +43,8 @@ Report rows found, price source (formula / typed / no cached value) and every fl
 node <skill-dir>/scripts/shopify-price.mjs compare <work>/plan.csv <work>/compare.csv
 ```
 Actions: `UPDATE`, `ALREADY CORRECT`, `NOT ON SHOPIFY`, `DUPLICATE SKU ON SHOPIFY`, `SKIP: SHEET VALUE BLANK`.
+
+If the tool's own `Price Update` import will be used for any of this work, first run `node <skill-dir>/scripts/shopify-price.mjs queue-check <BrandTab>` (read only). It shows Auto-Poll as saved on disk and every row in that brand tab the tool would run. If rows are listed, **stop**: the import runs all of them. Pause Auto-Poll (the user does this on the tool's Pipeline page) and note its original state to put back afterwards.
 
 **Stop.** Show counts by action, UPDATE by Active/Draft and up/down, MRP changes, and flagged UPDATE rows. Ask: "Update these N SKUs?" If the user holds some back, use `--only` with the rest.
 
@@ -57,7 +61,12 @@ node <skill-dir>/scripts/shopify-price.mjs verify <work>/compare.csv <work>/veri
 node <skill-dir>/scripts/shopify-price.mjs apply <work>/compare.csv <work>/update-log.csv
 node <skill-dir>/scripts/shopify-price.mjs verify <work>/compare.csv <work>/verify.csv
 ```
-`apply` skips SKUs already `UPDATED` in the log, so re-running after a stop is safe. On `MISMATCH`, run apply once more, then report what is left.
+`apply` skips SKUs already `UPDATED` in the log, so re-running after a stop is safe. `verify` checks every `UPDATE` and `ALREADY CORRECT` row, prints the SKUs it did not cover (not on Shopify, blank, duplicate), and exits with an error if any price does not match. On `MISMATCH`, retry only those SKUs, then verify again:
+```
+node <skill-dir>/scripts/shopify-price.mjs apply <work>/compare.csv <work>/update-log.csv --retry <work>/verify.csv
+node <skill-dir>/scripts/shopify-price.mjs verify <work>/compare.csv <work>/verify.csv
+```
+Report what is left. Even when the queue is empty and the sheet looks right, the read-back is what proves Shopify (on 17 Dec, 2 of 477 Aristocrat prices were wrong this way).
 
 Undo (all, or `--only` some):
 ```

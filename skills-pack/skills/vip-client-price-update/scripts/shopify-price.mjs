@@ -8,7 +8,8 @@
 //
 // Shopify price = plan Price; compare-at = plan MRP. Only rows with Action UPDATE are written.
 // apply/undo append one log line per SKU as they go. Never touches inventory, titles or status.
-import { assertToolRepo, gql, variantsBySku, productUrl, readCsv, writeCsv, appendCsv, parseArgs, skuSet, money, same , exit } from './vipops.mjs';
+import fs from 'node:fs';
+import { assertToolRepo, gql, variantsBySku, productUrl, readCsv, writeCsv, appendCsv, parseArgs, skuSet, money, same , exit, readTabs } from './vipops.mjs';
 
 assertToolRepo();
 const { pos: [cmd, a, b], opt } = parseArgs();
@@ -61,9 +62,13 @@ async function compare(planPath, outPath) {
 }
 
 async function apply(comparePath, logPath) {
-  const rows = pick(readCsv(comparePath).filter((r) => r.Action === 'UPDATE')).slice(0, limit);
+  // --retry <verify.csv>: write only the SKUs that verify marked MISMATCH. Their earlier UPDATED log line is ignored,
+  // because the read-back proved the price did not stick. Every other SKU is left alone.
+  const retry = opt.retry ? new Set(readCsv(String(opt.retry)).filter((r) => r.Check === 'MISMATCH').map((r) => r.SKU.toUpperCase())) : null;
+  if (retry) console.log(`retry: ${retry.size} SKU(s) marked MISMATCH in ${opt.retry}: ${[...retry].join(', ') || 'none'}`);
+  const rows = pick(readCsv(comparePath).filter((r) => r.Action === 'UPDATE' && (!retry || retry.has(r.SKU.toUpperCase())))).slice(0, limit);
   let done = new Set();
-  try { done = new Set(readCsv(logPath).filter((r) => r.Result === 'UPDATED').map((r) => r.SKU)); } catch { /* no log yet */ }
+  if (!retry) try { done = new Set(readCsv(logPath).filter((r) => r.Result === 'UPDATED').map((r) => r.SKU)); } catch { /* no log yet */ }
   let ok = 0, skip = 0, fail = 0;
   for (const r of rows) {
     if (done.has(r.SKU)) { skip++; continue; }
@@ -91,6 +96,12 @@ async function verify(comparePath, outPath) {
   });
   writeCsv(outPath, ['SKU', 'Expected Price', 'Expected Compare-at', 'Shopify Price', 'Shopify Compare-at', 'Check'], out);
   console.log({ ok, mismatch: bad, file: outPath });
+  // Reconcile the whole plan, not only the rows we wrote: say what verify did NOT cover.
+  const all = readCsv(comparePath);
+  const notCovered = count(all.filter((r) => r.Action !== 'UPDATE' && r.Action !== 'ALREADY CORRECT'), (r) => r.Action);
+  console.log('plan rows verify did not cover (no Shopify price to check):', Object.keys(notCovered).length ? notCovered : 'none');
+  if (bad) console.log(`MISMATCH SKUs: ${out.filter((x) => x[5] === 'MISMATCH').map((x) => x[0]).join(', ')}\nRetry only these: apply <compare.csv> <log.csv> --retry ${outPath}, then verify again.`);
+  if (bad) await exit(1);
 }
 
 async function undo(logPath, undoPath) {
@@ -107,6 +118,22 @@ async function undo(logPath, undoPath) {
   console.log({ undone: ok, failed: fail, log: undoPath });
 }
 
+// queue-check <BrandTab>: read only. Shows Auto-Poll as saved by the tool and every row the tool would run for that brand.
+async function queueCheck(tab) {
+  let poll = 'unknown (could not read data/runtime/state.json)';
+  try { poll = JSON.parse(fs.readFileSync('data/runtime/state.json', 'utf8')).autoPollEnabled ? 'ON' : 'OFF'; } catch { /* keep unknown */ }
+  const data = (await readTabs([tab]))[tab];
+  const si = data.col('Seller SKU'), ai = data.col('Automation Status'), RUN = ['upload', 'image upload', 'price update'];
+  const rows = data.rows.map((v, i) => ({ row: i + 1, sku: String(v[si] ?? '').trim(), st: String(v[ai] ?? '').trim() })).filter((r) => r.sku && RUN.includes(r.st.toLowerCase()));
+  console.log(`Auto-Poll (as saved on disk; confirm on the tool's Pipeline page): ${poll}`);
+  console.log(`Rows in '${tab}' the tool would run when it starts: ${rows.length}`, count(rows, (r) => r.st));
+  rows.slice(0, 40).forEach((r) => console.log(`  row ${r.row}: ${r.sku} = ${r.st}`));
+  if (rows.length > 40) console.log(`  ... and ${rows.length - 40} more`);
+  console.log(rows.length ? 'STOP: these rows run as soon as the pipeline starts (Auto-Poll ON, or Run Automation). Pause Auto-Poll or get the user\'s yes for each before queueing anything.' : 'No queued rows. Safe to queue the pilot.');
+  console.log('Nothing was changed.');
+}
+if (cmd === 'queue-check') { if (!a) { console.error('usage: queue-check <BrandTab>'); await exit(1); } await queueCheck(a).catch(async (e) => { console.error('ERROR', e.message); await exit(1); }); await exit(0); }
+
 const run = { compare, apply, verify, undo }[cmd];
-if (!run || !a || !b) { console.error('usage: compare|apply|verify|undo <in.csv> <out.csv> [--only SKU1,SKU2] [--limit N]'); await exit(1); }
+if (!run || !a || !b) { console.error('usage: compare|apply|verify|undo <in.csv> <out.csv> [--only SKU1,SKU2] [--limit N] [--retry verify.csv]  |  queue-check <BrandTab>'); await exit(1); }
 run(a, b).catch(async (e) => { console.error('ERROR', e.message); await exit(1); });

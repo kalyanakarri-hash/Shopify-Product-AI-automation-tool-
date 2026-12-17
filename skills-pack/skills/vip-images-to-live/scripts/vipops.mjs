@@ -123,6 +123,23 @@ export async function variantsBySku(skus) {
   return found;
 }
 
+/** handle -> { id, status, title, handle } for handles that already exist on the store, in any status.
+ *  A Shopify-suffixed handle (handle-1, handle-2) counts as the same style. Throws if the lookup fails, so callers must stop. */
+export async function productsByHandle(handles) {
+  const want = [...new Set(handles.map((h) => String(h || '').trim().toLowerCase()).filter(Boolean))];
+  const found = {};
+  for (let i = 0; i < want.length; i += 20) {
+    const chunk = want.slice(i, i + 20);
+    const d = await gql(`query{ ${chunk.map((h, j) => `h${j}: products(first:5, query:${JSON.stringify(`handle:${h}*`)}){ nodes{ id status title handle } }`).join(' ')} }`);
+    chunk.forEach((h, j) => {
+      if (!d[`h${j}`]) throw new Error('Shopify handle lookup returned no result');
+      const hit = d[`h${j}`].nodes.find((n) => n.handle === h || new RegExp(`^${h.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-\\d+$`).test(n.handle));
+      if (hit) found[h] = hit;
+    });
+  }
+  return found;
+}
+
 export const productUrl = (v) => (v && v.product.status === 'ACTIVE' && storefront() ? `${storefront()}/products/${v.product.handle}` : '');
 
 // ---------- CSV ----------

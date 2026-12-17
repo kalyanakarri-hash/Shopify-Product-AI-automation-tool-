@@ -2,13 +2,13 @@
 // Run from the tool repo root.
 //
 //   node <skill-dir>/scripts/master-rows.mjs append <BrandTab> <work>/master-rows.json [--only SKU1,SKU2] [--apply]
-//   node <skill-dir>/scripts/master-rows.mjs status <BrandTab> --only SKU1,SKU2 --set "Upload" [--apply]
+//   node <skill-dir>/scripts/master-rows.mjs status <BrandTab> --only SKU1,SKU2 --set "Upload" --guard <work>/upload-guard.json [--apply]
 //
 // append: rows go after the last used row; SKUs already in ANY brand tab are skipped; every row is read back.
 // status: --set Upload is refused for any SKU that already exists on Shopify, or if Shopify cannot be checked
 //         (Upload always creates a new product). Other values: "Image Upload", "Price Update", "Dont Upload", "".
 import fs from 'node:fs';
-import { assertToolRepo, readTabs, indexBySku, writeRanges, variantsBySku, parseArgs, skuSet, istNow, colLetter, BRAND_TABS , exit } from './vipops.mjs';
+import { assertToolRepo, readTabs, indexBySku, writeRanges, variantsBySku, productsByHandle, parseArgs, skuSet, istNow, colLetter, BRAND_TABS , exit } from './vipops.mjs';
 
 assertToolRepo();
 const { pos: [cmd, tab, file], opt } = parseArgs();
@@ -63,6 +63,18 @@ if (cmd === 'status') {
     const exists = [...only].filter((s) => shop[s]);
     if (exists.length) {
       console.error(`Refused: Upload would create duplicates. Already on Shopify: ${exists.map((s) => `${s} (${shop[s][0].product.status.toLowerCase()})`).join(', ')}. Use "Image Upload" or "Price Update".`);
+      await exit(1);
+    }
+    // Style guard: a new SKU whose product handle already exists would create a second product. Re-checked live, right now.
+    if (!opt.guard || opt.guard === true) { console.error('Refused: --set Upload needs --guard <work>/upload-guard.json (written by onboard-check) so existing styles are checked.'); await exit(1); }
+    const guard = JSON.parse(fs.readFileSync(String(opt.guard), 'utf8'));
+    const noHandle = [...only].filter((s) => !guard[s]);
+    if (noHandle.length) { console.error(`Refused: not in the guard file (run onboard-check for them first): ${noHandle.join(', ')}`); await exit(1); }
+    let byHandle;
+    try { byHandle = await productsByHandle([...only].map((s) => guard[s])); } catch (e) { console.error(`Refused: the Shopify handle check failed, so duplicates cannot be ruled out. ${e.message}`); await exit(1); }
+    const clash = [...only].filter((s) => byHandle[String(guard[s]).toLowerCase()]);
+    if (clash.length) {
+      console.error(`Refused: a product of this style already exists on Shopify. ${clash.map((s) => `${s} -> ${byHandle[String(guard[s]).toLowerCase()].handle} (${byHandle[String(guard[s]).toLowerCase()].status.toLowerCase()})`).join(', ')}. Add it as a variant with a variant review, never Upload.`);
       await exit(1);
     }
   }

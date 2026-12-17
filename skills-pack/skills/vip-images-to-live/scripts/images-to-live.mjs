@@ -24,7 +24,7 @@ const CHECK_H = ['SKU', 'Verdict', 'Next', 'Title', 'Product', 'Colours', 'Shopi
 async function media(productIds) {
   const out = {};
   for (let i = 0; i < productIds.length; i += 25) {
-    const d = await gql('query($ids:[ID!]!){ nodes(ids:$ids){ ... on Product { id descriptionHtml media(first:30){ nodes{ mediaContentType ... on MediaImage { image{ width height } } } } } } }', { ids: productIds.slice(i, i + 25) });
+    const d = await gql('query($ids:[ID!]!){ nodes(ids:$ids){ ... on Product { id descriptionHtml media(first:30){ pageInfo{ hasNextPage } nodes{ mediaContentType ... on MediaImage { image{ width height } } } } } } }', { ids: productIds.slice(i, i + 25) });
     for (const n of d.nodes) if (n) out[n.id] = n;
   }
   return out;
@@ -57,12 +57,14 @@ if (cmd === 'check') {
     const desc = String(mm.descriptionHtml || '').replace(/<[^>]+>/g, '').trim() ? 'yes' : 'no';
     Object.assign(r, { Title: p.title, Product: p.id, Colours: p.totalVariants, 'Shopify status': p.status, 'On store': p.publishedOnPublication === undefined ? '?' : p.publishedOnPublication ? 'yes' : 'no',
       Images: imgs.length, 'Image size issues': badSize, Description: desc });
+    if (mm.media.pageInfo?.hasNextPage) r.Notes.push('more than 30 media items; only the first 30 were counted and size-checked');
     if (badSize) r.Notes.push(`${badSize} image(s) not 1920x2400 (4:5); see pdp-image-processing`);
     if (desc === 'no') r.Notes.push('no description');
     if (!(Number(x.price) > 0)) r.Notes.push('no price on Shopify');
     const blocked = BLOCK_STATUS.includes(r['Automation Status'].toLowerCase()) || /keep|kept|do not activate|draft on client/i.test(reason);
     if (blocked) return { ...r, Verdict: 'BLOCKED', Next: `sheet says "${r['Automation Status']}"${reason ? ` (${reason})` : ''}; ask the user before any change` };
-    const live = p.status === 'ACTIVE' && r['On store'] !== 'no';
+    if (r['On store'] === '?') return { ...r, Verdict: 'UNKNOWN VISIBILITY', Next: 'online store visibility could not be read (publication id missing); run the vip-ops-setup check. Do not queue or go live' };
+    const live = p.status === 'ACTIVE' && r['On store'] === 'yes';
     if (live && imgs.length) return { ...r, Verdict: 'LIVE', Next: imgs.length < minImages ? `only ${imgs.length} image(s); queue Image Upload if more exist` : '' };
     if (!imgs.length || imgs.length < minImages) {
       if (r['Image link'] === 'yes') return { ...r, Verdict: 'QUEUE IMAGE UPLOAD', Next: 'set Automation Status to Image Upload; the tool fetches the images, checks them and takes the product live' };
@@ -91,15 +93,20 @@ if (cmd === 'queue') {
   const todo = readCsv(CHECK).filter((r) => r.Verdict === 'QUEUE IMAGE UPLOAD' && (!only || only.has(r.SKU)) && (idx[r.SKU] || []).length === 1);
   console.log(`queue: ${todo.length} row(s) to set to "Image Upload": ${todo.map((r) => r.SKU).join(', ') || 'none'}`);
   if (!opt.apply) { console.log('Dry run. Nothing was changed.'); await exit(0); }
-  const data = [];
+  const data = [], before = {};
   for (const r of todo) {
     const h = idx[r.SKU][0];
+    before[r.SKU] = cellVal(h, 'Automation Status');
     data.push({ range: cellRange(h, 'Automation Status'), values: [['Image Upload']] });
-    appendCsv(LOG, LOG_H, [istNow(), 'queue', r.SKU, r.Product, h.tab, h.row, cellVal(h, 'Automation Status'), 'Image Upload', 'DONE', '']);
   }
   if (data.length) await writeRanges(data);
   const back = indexBySku(await readTabs());
   const bad = todo.filter((r) => String(back[r.SKU][0].values[tabs[back[r.SKU][0].tab].col('Automation Status')]) !== 'Image Upload');
+  // The log says DONE only after the read-back matched; anything else is FAILED so a resume or undo never trusts it.
+  for (const r of todo) {
+    const h = idx[r.SKU][0], failed = bad.includes(r);
+    appendCsv(LOG, LOG_H, [istNow(), 'queue', r.SKU, r.Product, h.tab, h.row, before[r.SKU], 'Image Upload', failed ? 'FAILED' : 'DONE', failed ? 'read-back did not show Image Upload' : '']);
+  }
   console.log(`Set ${todo.length - bad.length} row(s) to Image Upload (read back OK)${bad.length ? `; NOT SET: ${bad.map((r) => r.SKU).join(', ')}` : ''}.`);
   console.log('Next: the user runs the tool (Run Automation). Then run check again: products whose images pass go live.');
   await exit(bad.length ? 1 : 0);
@@ -119,35 +126,85 @@ async function setLive(productId, live) {
 
 if (cmd === 'golive') {
   const check = readCsv(CHECK);
-  const blockedProducts = new Set(check.filter((r) => r.Verdict === 'BLOCKED' && r.Product).map((r) => r.Product));
-  const done = new Set(log.filter((l) => l.Action === 'golive' && l.Result === 'DONE').map((l) => l.Product));
-  let todo = check.filter((r) => r.Verdict === 'READY TO GO LIVE' && (!only || only.has(r.SKU)) && !done.has(r.Product));
-  const skipped = todo.filter((r) => blockedProducts.has(r.Product));
-  todo = todo.filter((r) => !blockedProducts.has(r.Product));
-  todo = [...new Map(todo.map((r) => [r.Product, r])).values()];
-  if (opt.limit) todo = todo.slice(0, Number(opt.limit));
-  skipped.forEach((r) => console.log(`skip ${r.SKU}: another colour of this product is BLOCKED in the sheet`));
-  console.log(`golive: ${todo.length} product(s): ${todo.map((r) => `${r.SKU} (${r.Colours} colour(s))`).join(', ') || 'none'}`);
-  if (!opt.apply) { console.log('Dry run. Nothing was changed. Going live makes every colour of each product live (hidden colours stay hidden).'); await exit(0); }
-  let bad = 0; const data = []; const stamp = istNow();
-  for (const r of todo) {
-    try {
-      const after = await setLive(r.Product, true);
-      if (after.status !== 'ACTIVE' || after.publishedOnPublication === false) throw new Error(`read back: ${after.status}, on store ${after.publishedOnPublication}`);
-      const url = storefront() ? `${storefront()}/products/${after.handle}` : '';
-      const skus = check.filter((c) => c.Product === r.Product).map((c) => c.SKU);
-      for (const sku of skus) for (const h of idx[sku] || []) {
-        const before = ['Automation Status', 'Product Status', 'Product URL'].map((n) => cellVal(h, n)).join(' | ');
-        data.push({ range: cellRange(h, 'Automation Status'), values: [['GO live']] }, { range: cellRange(h, 'Product Status'), values: [['Active']] });
-        if (url) data.push({ range: cellRange(h, 'Product URL'), values: [[url]] });
-        if (tabs[h.tab].has('Last Updated')) data.push({ range: cellRange(h, 'Last Updated'), values: [[`'${stamp}`]] });
-        appendCsv(LOG, LOG_H, [stamp, 'golive', sku, r.Product, h.tab, h.row, before, `GO live | Active | ${url}`, 'DONE', '']);
-      }
-    } catch (e) { bad++; appendCsv(LOG, LOG_H, [istNow(), 'golive', r.SKU, r.Product, '', '', '', '', 'FAILED', e.message.slice(0, 300)]); }
+  const doneSku = new Set(log.filter((l) => l.Action === 'golive' && l.Result === 'DONE').map((l) => l.SKU));
+  const undoneShop = new Set(log.filter((l) => l.Action === 'undo golive-shopify' && l.Result === 'UNDONE').map((l) => l.Product));
+  // Products already made Active in Shopify whose sheet step is not finished: a rerun does the sheet step only.
+  const shopDone = new Set(log.filter((l) => l.Action === 'golive-shopify' && l.Result === 'DONE' && !undoneShop.has(l.Product)).map((l) => l.Product));
+  const isBlocked = (h) => BLOCK_STATUS.includes(String(cellVal(h, 'Automation Status')).toLowerCase()) || /keep|kept|do not activate|draft on client/i.test(String(cellVal(h, 'Reason')));
+  const byProduct = new Map();
+  for (const r of check.filter((x) => x.Verdict === 'READY TO GO LIVE' && x.Product && (!only || only.has(x.SKU)) && !doneSku.has(x.SKU))) {
+    if (!byProduct.has(r.Product)) byProduct.set(r.Product, []);
+    byProduct.get(r.Product).push(r.SKU);
   }
-  if (data.length) await writeRanges(data);
-  console.log(`Live: ${todo.length - bad} product(s) (read back from Shopify OK), ${bad} failed. Sheet rows updated: ${data.filter((d) => d.values[0][0] === 'GO live').length}. Log: ${LOG}`);
-  await exit(bad ? 1 : 0);
+  let products = [...byProduct.keys()];
+  if (opt.limit) products = products.slice(0, Number(opt.limit));
+
+  // Fresh look at the product, its sibling colours and the sheet, run right before anything is applied.
+  async function preflight(pid) {
+    const skus = byProduct.get(pid), resume = shopDone.has(pid), why = [];
+    const r = await gql('query($id:ID!,$pub:ID!){ product(id:$id){ status handle publishedOnPublication(publicationId:$pub) variants(first:100){ pageInfo{ hasNextPage } nodes{ sku } } } }', { id: pid, pub });
+    const p = r.product;
+    if (!p) return { why: ['product not found on Shopify'], skus, resume };
+    if (p.publishedOnPublication === null || p.publishedOnPublication === undefined) why.push('online store visibility is unknown');
+    if (!resume && p.status !== 'DRAFT') why.push(`status is ${p.status} now, not Draft (the check is stale; run check again)`);
+    if (p.variants.pageInfo.hasNextPage) why.push('more than 100 colours/variants; cannot check every sibling');
+    const sibs = p.variants.nodes.map((v) => String(v.sku || '').toUpperCase()).filter(Boolean);
+    for (const s of skus) {
+      if (!sibs.includes(s)) why.push(`${s} is not on this product any more`);
+      if ((idx[s] || []).length !== 1) why.push(`${s} has ${(idx[s] || []).length} sheet rows (need exactly 1)`);
+    }
+    for (const s of sibs) {
+      const hits = idx[s] || [];
+      if (hits.length > 1) why.push(`sibling ${s} is in the sheet ${hits.length} times`);
+      if (hits.some(isBlocked)) why.push(`${skus.includes(s) ? '' : 'sibling '}${s} is blocked or kept in Draft in the sheet`);
+    }
+    return { why, skus, resume, handle: p.handle };
+  }
+
+  const plan = new Map();
+  for (const pid of products) plan.set(pid, await preflight(pid));
+  const ok = products.filter((pid) => !plan.get(pid).why.length);
+  for (const pid of products) if (plan.get(pid).why.length) console.log(`STOP ${plan.get(pid).skus.join(',')}: ${plan.get(pid).why.join('; ')}`);
+  console.log(`golive: ${ok.length} product(s): ${ok.map((pid) => `${byProduct.get(pid).join('+')}${plan.get(pid).resume ? ' (sheet step only)' : ''}`).join(', ') || 'none'}`);
+  if (!opt.apply) { console.log('Dry run. Nothing was changed. Going live makes every colour of each product live (hidden colours stay hidden). Only the listed SKUs get GO live in the sheet; sibling rows are not touched.'); await exit(0); }
+
+  let bad = 0, pending = 0, live = 0;
+  for (const pid of ok) {
+    const skus = byProduct.get(pid);
+    try {
+      const pf = await preflight(pid); // again, right before writing
+      if (pf.why.length) { bad++; console.log(`STOP ${skus.join(',')}: ${pf.why.join('; ')}`); continue; }
+      if (!pf.resume) {
+        const after = await setLive(pid, true);
+        if (after.status !== 'ACTIVE' || after.publishedOnPublication !== true) throw new Error(`read back: ${after.status}, on store ${after.publishedOnPublication}`);
+        appendCsv(LOG, LOG_H, [istNow(), 'golive-shopify', skus[0], pid, '', '', 'DRAFT', 'ACTIVE + online store', 'DONE', '']);
+      }
+    } catch (e) { bad++; appendCsv(LOG, LOG_H, [istNow(), 'golive-shopify', skus[0], pid, '', '', '', '', 'FAILED', e.message.slice(0, 300)]); continue; }
+    // Sheet step: approved SKUs only, read back before it counts as DONE.
+    const stamp = istNow(), handle = (await gql('query($id:ID!){ product(id:$id){ handle } }', { id: pid })).product.handle;
+    const url = storefront() ? `${storefront()}/products/${handle}` : '';
+    const data = [], before = {};
+    for (const sku of skus) {
+      const h = idx[sku][0];
+      before[sku] = ['Automation Status', 'Product Status', 'Product URL'].map((n) => cellVal(h, n)).join(' | ');
+      data.push({ range: cellRange(h, 'Automation Status'), values: [['GO live']] }, { range: cellRange(h, 'Product Status'), values: [['Active']] });
+      if (url) data.push({ range: cellRange(h, 'Product URL'), values: [[url]] });
+      if (tabs[h.tab].has('Last Updated')) data.push({ range: cellRange(h, 'Last Updated'), values: [[`'${stamp}`]] });
+    }
+    let err = '';
+    try { await writeRanges(data); } catch (e) { err = e.message.slice(0, 300); }
+    const back = err ? {} : indexBySku(await readTabs());
+    let allOk = true;
+    for (const sku of skus) {
+      const h = idx[sku][0], bh = (back[sku] || []).find((x) => x.tab === h.tab && x.row === h.row);
+      const good = bh && String(bh.values[tabs[h.tab].col('Automation Status')]) === 'GO live' && String(bh.values[tabs[h.tab].col('Product Status')]) === 'Active';
+      if (!good) allOk = false;
+      appendCsv(LOG, LOG_H, [stamp, 'golive', sku, pid, h.tab, h.row, before[sku], `GO live | Active | ${url}`, good ? 'DONE' : 'SHEET_PENDING', good ? '' : err || 'read-back did not match']);
+    }
+    if (allOk) live++; else pending++;
+  }
+  console.log(`Live and recorded: ${live} product(s). Shopify done but sheet pending: ${pending} (run golive --apply again: it redoes the sheet step only). Stopped or failed: ${bad}. Log: ${LOG}`);
+  await exit(bad || pending ? 1 : 0);
 }
 
 if (cmd === 'undo') {
@@ -158,7 +215,7 @@ if (cmd === 'undo') {
   const data = []; const productsBack = new Set();
   for (const l of todo) {
     const h = (idx[l.SKU] || []).find((x) => x.tab === l.Tab && String(x.row) === String(l.Row));
-    if (l.Action === 'golive' && !productsBack.has(l.Product)) { await setLive(l.Product, false); productsBack.add(l.Product); }
+    if ((l.Action === 'golive' || l.Action === 'golive-shopify') && !productsBack.has(l.Product)) { await setLive(l.Product, false); productsBack.add(l.Product); }
     if (h) {
       const before = l.Before.split(' | ');
       const names = l.Action === 'queue' ? ['Automation Status'] : ['Automation Status', 'Product Status', 'Product URL'];

@@ -10,7 +10,7 @@
 // (client columns not carried into the master sheet), summary.txt.
 import fs from 'node:fs';
 import path from 'node:path';
-import { assertToolRepo, requireFromTool, variantsBySku, readTabs, indexBySku, writeCsv, parseArgs, skuSet, BRAND_TABS, today , exit } from './vipops.mjs';
+import { assertToolRepo, requireFromTool, variantsBySku, productsByHandle, readTabs, indexBySku, writeCsv, parseArgs, skuSet, BRAND_TABS, today , exit } from './vipops.mjs';
 
 assertToolRepo();
 const { opt } = parseArgs();
@@ -161,6 +161,10 @@ const groupKey = (m) => fullHandle(m).slice(0, 90);
 const groups = {};
 rows.forEach((r) => (groups[groupKey(r.m)] ??= []).push(r));
 
+// ---- existing styles: a NEW SKU whose product handle already exists is a new colour of an existing product ----
+let handleHit = {}, handleError = '';
+if (shop) { try { handleHit = await productsByHandle(Object.keys(groups)); } catch (e) { handleError = e.message; } }
+
 // ---- checks ----
 const seen = {};
 const YN = /^(yes|no|y|n)$/i;
@@ -175,6 +179,12 @@ for (const r of rows) {
   // already exists?
   if (!shop) errors.push(shopError ? 'Shopify not checked (error)' : 'Shopify not checked (--no-shopify)');
   else if (shop[sku]) errors.push(`ALREADY ON SHOPIFY (${shop[sku][0].product.status.toLowerCase()}, "${shop[sku][0].product.title}"): use Image Upload / Price Update, never Upload`);
+  if (shop && !shop[sku]) {
+    const gk = groupKey(m), sib = (groups[gk] || []).find((x) => shop[x.m['Seller SKU']]);
+    if (handleError) errors.push(`Shopify handle lookup failed (${handleError}): cannot rule out an existing product of this style`);
+    else if (handleHit[gk]) errors.push(`NEW COLOUR OF AN EXISTING PRODUCT (${handleHit[gk].status.toLowerCase()}, "${handleHit[gk].title}"): never Upload; add it as a variant with a variant review`);
+    else if (sib) errors.push(`NEW COLOUR OF AN EXISTING PRODUCT (${sib.m['Seller SKU']} of this style is already on Shopify): never Upload; add it as a variant with a variant review`);
+  }
   const hits = inSheet[sku] || [];
   if (hits.length) errors.push(`already in master sheet (${hits.map((h) => `${h.tab}!${h.row}`).join(', ')}): update that row, do not add`);
   // prices
@@ -230,6 +240,8 @@ writeCsv(path.join(out, 'groups.csv'), ['Handle (= product)', 'SKUs', 'Colours',
   Object.entries(groups).map(([k, g]) => [k, g.map((x) => x.m['Seller SKU']).join(' '), g.map((x) => x.m['Colour']).join(', '), stripColour(cleanTitle(g[0].m['Product Name for PDP']), g[0].m['Colour'])]));
 const ready = rows.filter((r) => r.status !== 'BLOCKED').map((r) => ({ ...r.m, 'Automation Status': '', 'Last Updated': today() }));
 fs.writeFileSync(path.join(out, 'master-rows.json'), JSON.stringify(ready, null, 1));
+// upload-guard.json: SKU -> product handle. `master-rows.mjs status --set Upload --guard` re-checks these handles on Shopify right before queueing.
+fs.writeFileSync(path.join(out, 'upload-guard.json'), JSON.stringify(Object.fromEntries(rows.map((r) => [r.m['Seller SKU'], groupKey(r.m)])), null, 1));
 fs.writeFileSync(path.join(out, 'unmapped-columns.txt'), (unmapped.length ? unmapped.join('\n') : '(none)') + '\n');
 const tally = rows.reduce((t, r) => ((t[r.status] = (t[r.status] || 0) + 1), t), {});
 const why = {};

@@ -33,6 +33,7 @@ Or `--file <work>/skus.txt`. `--min-images 3` (default) sets how many images cou
 | `BLOCKED` | the sheet says `Not to take` / `Dont Upload` or the reason says keep in Draft; ask the user |
 | `NOT ON SHOPIFY` | `vip-new-sku-onboarding` |
 | `DUPLICATE` | the user picks which product to keep |
+| `UNKNOWN VISIBILITY` | the online store state could not be read; run the `vip-ops-setup` check. Do not queue or go live |
 
 Images that are not 1920x2400 (4:5) are listed as notes.
 
@@ -49,7 +50,7 @@ node <skill-dir>/scripts/images-to-live.mjs golive --out <work>/live
 node <skill-dir>/scripts/images-to-live.mjs golive --out <work>/live --limit 3 --apply
 node <skill-dir>/scripts/images-to-live.mjs golive --out <work>/live --apply
 ```
-Show the dry run (products and how many colours each) and get a yes. After the pilot, send the user the 3 live links to look at before the rest. Each product is read back from Shopify. The sheet rows get `GO live`, `Active`, the URL and Last Updated. Products already done are skipped.
+Show the dry run and get a yes. Right before writing, each product is looked at again: its status, its sibling colours, holds in the sheet and sheet rows. Any problem prints `STOP` with the reason and that product is skipped (unknown visibility, no longer Draft, a sibling blocked or in the sheet twice). After the pilot, send the user the 3 live links to look at before the rest. Each product is read back from Shopify. Only the approved SKUs get `GO live`, `Active`, the URL and Last Updated in the sheet; sibling rows are not touched. The log says `DONE` only after the sheet is read back. If the sheet step fails after Shopify went live, the log shows `SHEET_PENDING`: run the same command again and it redoes the sheet step only. Products already done are skipped.
 
 ### 4. Report
 A numbered list in the user's order: `SKU - title - verdict or new state - link`. Then what is waiting and on whom (client images, user's tool run, blocked rows).
@@ -62,4 +63,4 @@ node <skill-dir>/scripts/images-to-live.mjs undo --out <work>/live --apply
 Sets products back to Draft and puts the sheet cells back as they were.
 
 ## Check this skill still works (read only)
-Run step 1 on `SHOCEDCBSGN,KLIQSTCBPEB`. Expect Shock Edge Cabin `LIVE`, and Klique Peach `NEEDS IMAGES` or `QUEUE IMAGE UPLOAD` (it was Draft waiting for images on 10 Dec), unless they have changed since.
+Run step 1 on `SHOCEDCBSGN,KLIQSTCBPEB`. Expect Shock Edge Cabin `LIVE`, and Klique Metallic Grey `BLOCKED` (the sheet says `Not to take`; checked 17 Dec 2026), unless they have changed since. Nothing is changed by this check.

@@ -351,10 +351,11 @@ export function parseTableRowsToMasterRows(params: {
     const rawWeightGm = parseNumericPrice(getCol(r, ['product weight (gm)', 'variant weight', 'weight'])).value;
     const weightKg = rawWeightGm && rawWeightGm > 50 ? Number((rawWeightGm / 1000).toFixed(3)) : rawWeightGm || undefined;
 
+    const monobrandCategory = vendor === 'Savoy' ? getCol(r, ['monobrand category']) : '';
     const productType = normalizeStandardProductType(
       getCol(r, ['product type', 'type', 'division']),
       vendor,
-      `${categoryVal} ${subCategoryVal}`,
+      `${monobrandCategory} ${categoryVal} ${subCategoryVal}`,
       title
     );
     const templateSuffix = getCol(r, ['template suffix']) || getBrandTemplateSuffix(vendor, tags);

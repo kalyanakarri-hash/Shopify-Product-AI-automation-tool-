@@ -102,15 +102,42 @@ def extract(a):
         out.append([r, sku, mrp, round(price, 2) if price is not None else "", src,
                     disc if disc is not None else "", expected if expected is not None else "", "; ".join(flags)])
 
+    ean_of = {}
+    if a.ean:
+        ec = column_index_from_string(a.ean.upper())
+        ean_cnt = collections.Counter()
+        for row in out:
+            e = v.cell(row[0], ec).value
+            e = str(e).strip() if e not in (None, "") else ""
+            ean_of[row[0]] = e
+            if e: ean_cnt[e] += 1
     for row in out:
         if seen[row[1]] > 1:
             row[7] = "; ".join(x for x in [row[7], "SKU repeated in sheet"] if x)
+        if a.ean and ean_of.get(row[0]) and ean_cnt[ean_of[row[0]]] > 1:
+            row[7] = "; ".join(x for x in [row[7], "EAN repeated in sheet (match by Seller SKU only)"] if x)
 
     with open(a.out, "w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)
         w.writerow(["Row", "SKU", "MRP", "Price", "Price Source", "Discount", "MRP x (1-Discount)", "Flag"])
         w.writerows(out)
 
+    import hashlib, json, os, datetime
+    meta = {
+        "source_file": os.path.abspath(a.xlsx),
+        "source_sha256": hashlib.sha256(open(a.xlsx, "rb").read()).hexdigest(),
+        "source_modified": datetime.datetime.fromtimestamp(os.path.getmtime(a.xlsx)).isoformat(timespec="seconds"),
+        "extracted_at": datetime.datetime.now().isoformat(timespec="seconds"),
+        "sheet": f.title, "header_row": a.header_row, "fill": a.fill,
+        "columns": {"sku": a.sku, "mrp": a.mrp, "price": a.price, "discount": a.discount, "ean": a.ean, "fill_col": a.fill_col or a.sku},
+        "header_text": {k: str(f.cell(a.header_row, column_index_from_string(c.upper())).value) for k, c in
+                        {"sku": a.sku, "mrp": a.mrp, "price": a.price, "discount": a.discount, "ean": a.ean}.items() if c},
+        "rows_extracted": len(out),
+        "approved_exceptions": sorted({x.strip().upper() for x in a.exceptions.split(",") if x.strip()}),
+    }
+    with open(a.out + ".meta.json", "w", encoding="utf-8") as mh:
+        json.dump(meta, mh, indent=2)
+    print(f"source revision recorded: {a.out}.meta.json (sha256 {meta['source_sha256'][:12]}, modified {meta['source_modified']})")
     print(f"sheet '{f.title}': {len(out)} highlighted rows with a SKU -> {a.out}")
     print("price source:", dict(collections.Counter(x[4] for x in out)))
     fc = collections.Counter(fl for x in out for fl in x[7].split("; ") if fl)
@@ -128,6 +155,8 @@ def main():
     e.add_argument("--mrp", required=True); e.add_argument("--price", required=True)
     e.add_argument("--discount"); e.add_argument("--sheet"); e.add_argument("--fill-col")
     e.add_argument("--header-row", type=int, default=3); e.add_argument("--out", required=True)
+    e.add_argument("--ean", help="EAN column letter: repeated EANs are flagged (barcode alone is not a safe match key)")
+    e.add_argument("--exceptions", default="", help="comma separated SKUs the user approved as exceptions; recorded in the meta file")
     a = p.parse_args()
     scan(a.xlsx) if a.cmd == "scan" else extract(a)
 
