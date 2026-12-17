@@ -1,3 +1,4 @@
+import { PAGE_SIZES, validColumns } from '../exportColumns.js';
 import { Router } from 'express';
 import multer from 'multer';
 import ExcelJS from 'exceljs';
@@ -1434,8 +1435,21 @@ router.get('/export/:entity/preview', requireAuth, async (req, res) => {
       stockFilter: typeof req.query.stockFilter === 'string' ? req.query.stockFilter : undefined,
       mediaFilter: typeof req.query.mediaFilter === 'string' ? req.query.mediaFilter : undefined,
     };
+    const pageSize = Number(req.query.pageSize ?? 50);
+    const requested = Number(req.query.page ?? 1);
+    if (!PAGE_SIZES.includes(pageSize) || !Number.isSafeInteger(requested) || requested < 1) {
+      res.status(400).json({ error: 'Invalid preview page or page size.' });
+      return;
+    }
     const data = await getExportPreviewData(entity, filters);
-    res.json(data);
+    if (req.query.pageSize === undefined && req.query.page === undefined) {
+      res.json(data);
+      return;
+    }
+    const filteredCount = data.rows.length;
+    const page = Math.min(requested, Math.max(1, Math.ceil(filteredCount / pageSize)));
+    const start = (page - 1) * pageSize;
+    res.json({ ...data, filteredCount, page, pageSize, rows: data.rows.slice(start, start + pageSize) });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Export preview failed' });
   }
@@ -1451,9 +1465,11 @@ router.post('/export/:entity/download', requireAuth, async (req: AuthedRequest, 
     const rawFormat = String(req.body?.format || 'xlsx');
     const format: 'csv' | 'xlsx' | 'json' =
       rawFormat === 'csv' ? 'csv' : rawFormat === 'json' ? 'json' : 'xlsx';
-    const selectedColumns = Array.isArray(req.body?.columns)
-      ? req.body.columns.map(String)
-      : undefined;
+    const selectedColumns = req.body?.columns;
+    if (selectedColumns !== undefined && !validColumns(entity, selectedColumns)) {
+      res.status(400).json({ error: 'Select valid columns for this export type.' });
+      return;
+    }
     const filters = (req.body?.filters || {}) as ExportFilterParams;
     const search = typeof req.body?.search === 'string' ? req.body.search : undefined;
 

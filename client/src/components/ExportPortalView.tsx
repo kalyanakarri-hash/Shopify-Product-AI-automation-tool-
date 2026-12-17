@@ -23,18 +23,13 @@ import {
 import { apiFetch, downloadBlob, ExportHistoryEntry, ExportPreset } from '../lib/api';
 import SkuStatusChecker from './SkuStatusChecker';
 
-type ExportEntity = 'products' | 'variants' | 'collections' | 'images' | 'metafields';
-
-interface ColumnDef {
-  key: string;
-  label: string;
-  enriched?: boolean;
-  matrixifyCore?: boolean;
-}
+import { EXPORT_COLUMNS, PAGE_SIZES, validColumns, type ColumnDef, type ExportEntity } from '../../../server/src/exportColumns';
 
 interface PreviewResponse {
   entity: ExportEntity;
-  columns: ColumnDef[];
+  page: number;
+  pageSize: number;
+  filteredCount: number;
   rows: Record<string, unknown>[];
   totalUnfilteredCount: number;
   vendors: string[];
@@ -231,10 +226,18 @@ export default function ExportPortalView() {
     }
   }
 
-  const query = buildFilterQuery();
+  const columns = EXPORT_COLUMNS[entity];
+  const [pageSize, setPageSize] = useState(50);
+  const [page, setPage] = useState(1);
+  const [failed, setFailed] = useState(false);
+  const filters = buildFilterQuery();
+  const query = new URLSearchParams(filters);
+  query.set('page', String(page));
+  query.set('pageSize', String(pageSize));
+  const url = `/api/export/${entity}/preview?${query}`;
+
   const [reload, setReload] = useState(0);
-  const lastRequest = useRef<{ entity: ExportEntity; reload: number } | null>(null);
-  const resetColumns = useRef(true);
+  const lastRequest = useRef<{ entity: ExportEntity; reload: number; filters: string } | null>(null);
 
   useEffect(() => {
     void loadMeta();
@@ -242,34 +245,20 @@ export default function ExportPortalView() {
 
   useEffect(() => {
     const previous = lastRequest.current;
-    const entityChanged = previous?.entity !== entity;
-    const immediate = entityChanged || previous?.reload !== reload;
-    lastRequest.current = { entity, reload };
-    if (entityChanged) {
-      resetColumns.current = true;
-      setData(null);
-    }
+    const immediate = previous?.entity !== entity || previous.reload !== reload || previous.filters === filters;
+    lastRequest.current = { entity, reload, filters };
+    setLoading(true);
+    setFailed(false);
     const controller = new AbortController();
     const { signal } = controller;
     async function loadPreview() {
-      setLoading(true);
       try {
-        const res = await apiFetch<PreviewResponse>(
-          `/api/export/${entity}/preview${query ? `?${query}` : ''}`,
-          { signal },
-        );
-        if (signal.aborted) return;
-        setData(res);
-        if (resetColumns.current) {
-          resetColumns.current = false;
-          const available = new Set(res.columns.map((col) => col.key));
-          const simple = SIMPLE_DEFAULT_COLUMNS[entity].filter((key) => available.has(key));
-          setSelectedCols(simple.length ? simple : res.columns.map((col) => col.key));
-          setActiveTemplateLabel('Simple View');
-        }
+        const res = await apiFetch<PreviewResponse>(url, { signal });
+        if (!signal.aborted) setData(res);
       } catch (error) {
-        if (!signal.aborted)
-          alert(error instanceof Error ? error.message : 'Failed to load live Shopify data');
+        if (signal.aborted) return;
+        setFailed(true);
+        alert(error instanceof Error ? error.message : 'Failed to load live Shopify data');
       } finally {
         if (!signal.aborted) setLoading(false);
       }
@@ -279,9 +268,19 @@ export default function ExportPortalView() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [entity, query, reload]);
+  }, [entity, filters, url, reload]);
+
+  function switchEntity(next: ExportEntity) {
+    if (next === entity) return;
+    setEntity(next);
+    setPage(1);
+    setData(null);
+    setSelectedCols(SIMPLE_DEFAULT_COLUMNS[next]);
+    setActiveTemplateLabel('Simple View');
+  }
 
   function resetFilters() {
+    setPage(1);
     setSearch('');
     setVendor('ALL');
     setStatusFilter('ALL');
@@ -297,19 +296,20 @@ export default function ExportPortalView() {
   }
 
   function applySimpleTemplate() {
-    if (!data) return;
-    const available = new Set(data.columns.map((c) => c.key));
-    setSelectedCols(SIMPLE_DEFAULT_COLUMNS[entity].filter((k) => available.has(k)));
+    setSelectedCols(SIMPLE_DEFAULT_COLUMNS[entity]);
     setActiveTemplateLabel('Simple View');
   }
 
   function applyAllColumns() {
-    if (!data) return;
-    setSelectedCols(data.columns.map((c) => c.key));
+    setSelectedCols(columns.map((c) => c.key));
     setActiveTemplateLabel('All Columns');
   }
 
   function applyPreset(preset: ExportPreset) {
+    if (!validColumns(entity, preset.columns)) {
+      alert('This template contains unavailable fields. Choose another template or select columns manually.');
+      return;
+    }
     setSelectedCols(preset.columns);
     setActiveTemplateLabel(preset.name);
   }
@@ -384,9 +384,9 @@ export default function ExportPortalView() {
   }
 
   const visibleCols = useMemo(() => {
-    const colMap = new Map(data?.columns.map((c) => [c.key, c]));
+    const colMap = new Map(columns.map((c) => [c.key, c]));
     return selectedCols.map((key) => colMap.get(key)).filter((c): c is ColumnDef => Boolean(c));
-  }, [data, selectedCols]);
+  }, [columns, selectedCols]);
   const checkedKeys = useMemo(() => new Set(selectedCols), [selectedCols]);
 
   const entityPresets = presets.filter((p) => p.entity === entity);
@@ -458,7 +458,7 @@ export default function ExportPortalView() {
               <button
                 key={card.id}
                 aria-pressed={active}
-                onClick={() => setEntity(card.id)}
+                onClick={() => switchEntity(card.id)}
                 className={`text-left p-3 rounded-lg border transition cursor-pointer ${
                   active
                     ? 'border-indigo-600 bg-indigo-50/70 shadow-sm'
@@ -503,6 +503,7 @@ export default function ExportPortalView() {
               </button>
             )}
             <button
+              disabled={loading}
               onClick={() => setReload((n) => n + 1)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
             >
@@ -521,7 +522,7 @@ export default function ExportPortalView() {
                 aria-label="Search SKU / Title"
                 placeholder="Type SKU, name..."
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => { setPage(1); setSearch(e.target.value); }}
                 className="w-full pl-8 pr-3 py-2 rounded-lg border border-slate-300"
               />
             </div>
@@ -531,7 +532,7 @@ export default function ExportPortalView() {
             <label className="block font-semibold text-slate-600 mb-1">Brand / Vendor</label>
             <select
               value={vendor}
-              onChange={(e) => setVendor(e.target.value)}
+              onChange={(e) => { setPage(1); setVendor(e.target.value); }}
               className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white"
             >
               <option value="ALL">All Brands</option>
@@ -553,7 +554,7 @@ export default function ExportPortalView() {
             <select
               id="export-1"
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
+              onChange={(e) => { setPage(1); setStatusFilter(e.target.value); }}
               className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white"
             >
               <option value="ALL">All (Active & Draft)</option>
@@ -569,7 +570,7 @@ export default function ExportPortalView() {
             <select
               id="export-2"
               value={stockFilter}
-              onChange={(e) => setStockFilter(e.target.value)}
+              onChange={(e) => { setPage(1); setStockFilter(e.target.value); }}
               className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white"
             >
               <option value="ALL">All Stock Levels</option>
@@ -585,7 +586,7 @@ export default function ExportPortalView() {
             <select
               id="export-3"
               value={mediaFilter}
-              onChange={(e) => setMediaFilter(e.target.value)}
+              onChange={(e) => { setPage(1); setMediaFilter(e.target.value); }}
               className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white"
             >
               <option value="ALL">All Products</option>
@@ -606,7 +607,8 @@ export default function ExportPortalView() {
                 3
               </span>
               <h2 className="text-sm font-bold text-slate-900">
-                Select column layout & download ({data?.rows.length ?? 0} rows ready)
+                Select column layout & download
+                {data && !failed && !loading && (<> ({data.filteredCount} matching rows)</>)}
               </h2>
             </div>
 
@@ -643,7 +645,7 @@ export default function ExportPortalView() {
                     : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                 }`}
               >
-                All Columns ({data?.columns.length ?? 0})
+                All Columns ({columns.length})
               </button>
 
               <button
@@ -705,7 +707,7 @@ export default function ExportPortalView() {
                   Select All
                 </button>
                 <button
-                  onClick={() => setSelectedCols([])}
+                  onClick={() => { setActiveTemplateLabel('Custom'); setSelectedCols([]); }}
                   className="text-slate-500 font-semibold hover:underline cursor-pointer"
                 >
                   Unselect All
@@ -721,7 +723,7 @@ export default function ExportPortalView() {
                 />
                 <button
                   onClick={saveCustomPreset}
-                  disabled={!newPresetName.trim()}
+                  disabled={!newPresetName.trim() || !selectedCols.length}
                   className="px-3 py-1 rounded-lg bg-slate-900 text-white font-semibold disabled:opacity-40 cursor-pointer"
                 >
                   Save
@@ -730,7 +732,7 @@ export default function ExportPortalView() {
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
-              {data?.columns.map((col) => {
+              {columns.map((col) => {
                 const checked = checkedKeys.has(col.key);
                 return (
                   <label key={col.key} className="column-option">
@@ -746,8 +748,14 @@ export default function ExportPortalView() {
         )}
 
         {/* Live Data Preview Table */}
-        <div className="overflow-x-auto border border-slate-200 rounded-xl max-h-[420px]">
-          {(data?.rows || []).length === 0 ? (
+        <div role="status" className="text-xs text-slate-600">
+          {failed ? 'Preview failed. Refresh to retry. Any visible rows are from the previous request.'
+            : loading && data ? 'Updating preview. Showing previous results…' : null}
+        </div>
+        <div key={data?.page} aria-busy={loading} className="overflow-x-auto border border-slate-200 rounded-xl max-h-[420px]">
+          {!selectedCols.length ? (
+            <p className="p-6 text-center">Select columns to preview and download.</p>
+          ) : !data?.rows.length ? (
             <div className="py-14 px-6 text-center space-y-2">
               <Store className="w-10 h-10 text-slate-300 mx-auto" />
               <div className="text-sm font-bold text-slate-700">
@@ -755,11 +763,7 @@ export default function ExportPortalView() {
                   ? 'Fetching live catalog from Shopify...'
                   : 'No Shopify records to preview yet'}
               </div>
-              <p className="text-xs text-slate-500 max-w-md mx-auto">
-                Connect your Test or Live Shopify Store in <strong>Store & Sheet Setup</strong>{' '}
-                (left menu) to pull your real Products, Pricing, Collections, Images, and Metafields
-                here.
-              </p>
+              {!loading && !failed && <p>{hasActiveFilters ? 'Try changing your filters.' : 'Check Store & Sheet Setup.'}</p>}
             </div>
           ) : (
             <PreviewTable rows={data?.rows ?? []} visibleCols={visibleCols} />
@@ -767,10 +771,27 @@ export default function ExportPortalView() {
         </div>
 
         <div className="text-xs text-slate-500 flex flex-wrap justify-between gap-2">
-          <span>
-            Previewing <strong>{data?.rows.length ?? 0}</strong> of{' '}
-            <strong>{data?.totalUnfilteredCount ?? 0}</strong> total records
-          </span>
+          {data && (
+            <nav aria-label="Preview pages" className="flex flex-wrap items-center gap-3">
+              <label>Rows per page{' '}
+                <select value={pageSize} disabled={loading} onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  setPage(1);
+                }}>
+                  {PAGE_SIZES.map(size => <option key={size}>{size}</option>)}
+                </select>
+              </label>
+              <span>
+                {data.filteredCount ? (data.page - 1) * data.pageSize + 1 : 0}–{(data.page - 1) * data.pageSize + data.rows.length} of {data.filteredCount} matches ({data.totalUnfilteredCount} total)
+              </span>
+              <button className="rounded border px-3 py-1 disabled:opacity-40"
+                disabled={loading || failed || data.page <= 1}
+                onClick={() => setPage(data.page - 1)}>Previous</button>
+              <button className="rounded border px-3 py-1 disabled:opacity-40"
+                disabled={loading || failed || data.page * data.pageSize >= data.filteredCount}
+                onClick={() => setPage(data.page + 1)}>Next</button>
+            </nav>
+          )}
           <span className="inline-flex items-center gap-1.5 text-emerald-700 font-medium">
             <ShieldCheck className="w-3.5 h-3.5" />
             Stock column is strictly Read-Only (managed by Unicommerce)

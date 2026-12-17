@@ -154,7 +154,7 @@ api['/api/sheet/generate-from-drive'] = {};
 api['/api/export/variants/preview'] = {
   ...preview,
   entity: 'variants',
-  columns: [{ key: 'sku', label: 'Variant SKU' }],
+  columns: [{ key: 'sku', label: 'SKU' }],
 };
 api['/api/shopify/sku-status'] = { results: [{ sku: 'TEST-0000', found: false }] };
 reports[1].shopifyProductId = 'existing';
@@ -171,6 +171,8 @@ async function verify() {
       serviceWorkers: 'block',
     });
     page.setDefaultTimeout(15000);
+    let releasePreview;
+    const previewReady = new Promise(resolve => { releasePreview = resolve; });
     let releaseReports;
     const reportsReady = new Promise((resolve) => {
       releaseReports = resolve;
@@ -225,6 +227,16 @@ async function verify() {
       if (!api[p]) {
         errors.push('Unknown route ' + p);
         return route.abort();
+      }
+      if (p.endsWith('/preview')) {
+        await previewReady;
+        const page = Number(url.searchParams.get('page'));
+        const pageSize = Number(url.searchParams.get('pageSize'));
+        const data = api[p];
+        return route.fulfill({ json: {
+          ...data, page, pageSize, filteredCount: data.rows.length,
+          rows: data.rows.slice((page - 1) * pageSize, page * pageSize),
+        } });
       }
       return route.fulfill({ json: api[p] });
     });
@@ -371,23 +383,43 @@ async function verify() {
     assert.deepEqual(writes[count + 1].body, { skus: ['TEST-0001'], async: true });
     console.log('Sheets and QA checks passed');
     await nav('Exporter', 'Exporter');
-    await page.locator('tbody tr').first().waitFor();
-    await pause(380);
-    assert.equal(requests.filter((r) => r.includes('/preview')).length, 1);
     await btn(/Customize Columns/).click();
-    await page.getByRole('checkbox').first().click();
+    await btn('Unselect All').click();
+    assert(await btn('Download Excel (.xlsx)').isDisabled());
+    for (const label of ['Variant SKU', 'Title', 'Vendor']) {
+      await page.getByRole('checkbox', { name: label, exact: true }).click();
+    }
+    assert(await btn('Refresh Live Data').isDisabled());
+    releasePreview();
+    const table = page.getByRole('table', { name: 'Export preview' });
+    await table.getByText('TEST-0000', { exact: true }).waitFor();
+    assert.equal(await table.locator('tbody tr').count(), 50);
+    assert.equal(await table.locator('th').count(), 3);
+    assert.equal(requests.filter((r) => r.includes('/preview')).length, 1);
+    await btn('Next').click();
+    await table.getByText('TEST-0050', { exact: true }).waitFor();
+    await page.getByLabel('Rows per page').selectOption('100');
+    await table.getByText('TEST-0000', { exact: true }).waitFor();
+    assert.equal(await table.locator('tbody tr').count(), 100);
+    await btn('Next').click();
+    await table.getByText('TEST-0100', { exact: true }).waitFor();
+    const refreshed = page.waitForResponse(r => r.url().includes('/products/preview'));
+    await btn('Refresh Live Data').click();
+    await refreshed;
+    await page.locator('button:enabled').filter({ hasText: 'Refresh Live Data' }).waitFor();
+    assert.equal(await table.locator('th').count(), 3);
     const download = page.waitForEvent('download');
     await btn('Download Excel (.xlsx)').click();
     assert.equal((await download).suggestedFilename(), 'test.xlsx');
     assert.deepEqual(
       writes.at(-1).body.columns,
-      preview.columns.slice(1).map((c) => c.key),
+      ['variantSku', 'title', 'vendor'],
     );
     await page.getByLabel('Search SKU / Title').fill('TEST');
     await page.getByText('Pricing & Discounts', { exact: true }).click();
-    await page.getByRole('columnheader', { name: 'Variant SKU' }).waitFor();
+    await page.getByRole('columnheader', { name: 'SKU', exact: true }).waitFor();
     await pause(340);
-    assert.equal(requests.filter((r) => r.includes('products/preview')).length, 1);
+    assert.equal(requests.filter((r) => r.includes('products/preview')).length, 5);
     await page.getByLabel('SKUs to check').fill('TEST-0000');
     await btn('Check 1 SKU').click();
     await page
