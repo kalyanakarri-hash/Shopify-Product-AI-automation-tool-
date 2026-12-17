@@ -54,6 +54,7 @@ ok('price-update: --retry only mismatches', has('skills/vip-client-price-update/
 ok('price-update: queue-check exists', has('skills/vip-client-price-update/scripts/shopify-price.mjs', 'queue-check'));
 ok('onboarding: Upload needs --guard', has('skills/vip-new-sku-onboarding/scripts/master-rows.mjs', '--set Upload needs --guard'));
 ok('onboarding: new colour of existing product blocked', has('skills/vip-new-sku-onboarding/scripts/onboard-check.mjs', 'NEW COLOUR OF AN EXISTING PRODUCT'));
+ok('backfill: Last Updated is recorded in the snapshot', has('skills/vip-master-sheet-backfill/scripts/backfill.mjs', "Column: 'Last Updated'"));
 ok('backfill: before-snapshot written first', has('skills/vip-master-sheet-backfill/scripts/backfill.mjs', 'backfill-before.csv') || has('skills/vip-master-sheet-backfill/scripts/backfill.mjs', '-before.csv'));
 
 console.log(fail ? `\n${fail} FAILED` : '\nAll offline checks passed.');

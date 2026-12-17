@@ -46,7 +46,7 @@ if (opt.undo) {
   });
   console.log(`Undo: ${back.length} of ${log.length} cells still hold the written value and would be put back.`);
   if (!opt.apply) { console.log('Dry run. Nothing was changed.'); await exit(0); }
-  await writeRanges(back.map((l) => ({ range: `'${tab}'!${colLetter(t.col(l.Column))}${l.Row}`, values: [[l.Before]] })));
+  await writeRanges(back.map((l) => ({ range: `'${tab}'!${colLetter(t.col(l.Column))}${l.Row}`, values: [[l.Column === 'Last Updated' && String(l.Before) !== '' ? `'${l.Before}` : l.Before]] })));
   console.log(`Put back ${back.length} cells.`);
   await exit(0);
 }
@@ -107,18 +107,22 @@ if (t.has('Last Updated')) {
   const lu = colLetter(t.col('Last Updated'));
   for (const rowNo of new Set(todo.map((p) => p.Row))) data.push({ range: `'${tab}'!${lu}${rowNo}`, values: [[`'${stamp}`]] });
 }
+// The Last Updated cell of each written row changes too, so it is recorded and restored like any other cell.
+const luCol = t.has('Last Updated') ? t.col('Last Updated') : -1;
+const luCells = luCol < 0 ? [] : [...new Set(todo.map((p) => p.Row))].map((rowNo) => ({ Tab: tab, Row: rowNo, SKU: todo.find((p) => p.Row === rowNo).SKU, Column: 'Last Updated', Cell: `${colLetter(luCol)}${rowNo}`, Sheet: t.rows[rowNo - 1]?.[luCol] ?? '', Shopify: stamp }));
+const all = [...todo, ...luCells];
 // Snapshot first: old value of every cell about to change, so a failed or half-finished write can still be undone.
-writeCsv(`${OUT}-before.csv`, ['Tab', 'Row', 'SKU', 'Column', 'Before', 'Written', 'Read back', 'Result', 'Time'], todo.map((p) => [p.Tab, p.Row, p.SKU, p.Column, p.Sheet, p.Shopify, '', 'OK', stamp]));
+writeCsv(`${OUT}-before.csv`, ['Tab', 'Row', 'SKU', 'Column', 'Before', 'Written', 'Read back', 'Result', 'Time'], all.map((p) => [p.Tab, p.Row, p.SKU, p.Column, p.Sheet, p.Shopify, '', 'OK', stamp]));
 console.log(`Before-snapshot saved: ${OUT}-before.csv`);
 await writeRanges(data);
-const back = await sheets(true).spreadsheets.values.batchGet({ spreadsheetId: SHEET_ID, ranges: todo.map((p) => `'${tab}'!${p.Cell}`), valueRenderOption: 'UNFORMATTED_VALUE' });
-const results = todo.map((p, i) => {
+const back = await sheets(true).spreadsheets.values.batchGet({ spreadsheetId: SHEET_ID, ranges: all.map((p) => `'${tab}'!${p.Cell}`), valueRenderOption: 'UNFORMATTED_VALUE' });
+const results = all.map((p, i) => {
   const got = back.data.valueRanges[i].values?.[0]?.[0] ?? '';
-  const ok = SOURCES[p.Column].money ? same(got, p.Shopify) : String(got).trim() === String(p.Shopify).trim();
+  const ok = SOURCES[p.Column]?.money ? same(got, p.Shopify) : String(got).trim() === String(p.Shopify).trim();
   return [p.Tab, p.Row, p.SKU, p.Column, p.Sheet, p.Shopify, got, ok ? 'OK' : 'MISMATCH', stamp];
 });
 writeCsv(`${OUT}-log.csv`, ['Tab', 'Row', 'SKU', 'Column', 'Before', 'Written', 'Read back', 'Result', 'Time'], results);
 const mism = results.filter((r) => r[7] !== 'OK').length;
-console.log(`Wrote ${todo.length} cells on ${new Set(todo.map((p) => p.Row)).size} rows (${new Set(todo.map((p) => p.SKU)).size} unique SKUs). Read back: ${todo.length - mism} OK, ${mism} mismatch. Log: ${OUT}-log.csv`);
+console.log(`Wrote ${todo.length} cells on ${new Set(todo.map((p) => p.Row)).size} rows (${new Set(todo.map((p) => p.SKU)).size} unique SKUs). Read back: ${results.length - mism} OK (cells written plus Last Updated), ${mism} mismatch. Log: ${OUT}-log.csv`);
 console.log('To undo: run again with --undo (dry run), then --undo --apply.');
 await exit(mism ? 1 : 0);

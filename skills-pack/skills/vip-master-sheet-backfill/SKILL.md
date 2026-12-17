@@ -33,7 +33,7 @@ Narrow it with `--rows 2700-2800` or `--skus SKU1,SKU2`. Pick columns with `--co
 Tell the user how many cells on how many rows will be filled, and list the `DIFFERENT (kept)` cells. When status or URL differ, ask whether to overwrite (`--overwrite`). Prices that differ are a question for the user, not something to fix here.
 
 ### 3. Write
-Run step 1 again with `--apply` added. It first saves `<work>/backfill-before.csv` (the old value of every cell it is about to change), then writes, then reads every cell back. The log is `<work>/backfill-log.csv`, with each cell's value before the write. If a run stops half way there is no log, but the before file is enough to undo.
+Run step 1 again with `--apply` added. It first saves `<work>/backfill-before.csv` (the old value of every cell it is about to change, including each row's Last Updated stamp), then writes, then reads every cell back. The log is `<work>/backfill-log.csv`, with each cell's value before the write. If a run stops half way there is no log, but the before file is enough to undo.
 
 ### 4. Report
 Cells, rows and unique SKUs written (the scripts print all three; do not mix them), read-back result, and the lists the user must look at: not on Shopify, duplicates, rows in the sheet twice, prices that differ.
@@ -43,7 +43,7 @@ Cells, rows and unique SKUs written (the scripts print all three; do not mix the
 node <skill-dir>/scripts/backfill.mjs --tab Caprese --out <work>/backfill --undo
 node <skill-dir>/scripts/backfill.mjs --tab Caprese --out <work>/backfill --undo --apply
 ```
-Puts back the old value of each cell that still holds what was written. It uses the log, or the before file when there is no log.
+Puts back the old value of each cell that still holds what was written, including Last Updated. It uses the log, or the before file when there is no log.
 
 ## Check this skill still works (read only)
 Run step 1 with `--tab VIP --skus SHOCEDCBSGN,KLIQSTCBPEB`. Expect 2 rows in scope and no error; Shock Edge (Active) has a URL from Shopify and Klique (Draft) shows `NO VALUE ON SHOPIFY` for Product URL. Do not add `--apply`.
