@@ -39,7 +39,7 @@ const want = ['vip-ops-core', 'vip-ops-setup', 'vip-client-price-update', 'vip-s
 for (const [agent, dir] of [['Claude Code', '.claude/skills'], ['Codex / Antigravity', '.agents/skills']]) {
   const missing = want.filter((s) => !fs.existsSync(path.join(ROOT, dir, s, 'SKILL.md')));
   add('Skills', agent, missing.length ? 'MISSING' : 'OK', missing.length ? `missing: ${missing.join(', ')}` : `${want.length} vip-* skills found`,
-    'Install the pack (README of vip-ops-skills, "Install").');
+    'Install the pack: see "Install" in skills-pack/README.md (npx skills add ./skills-pack ...).');
 }
 
 // installed copies versus the pack source (read only): a stale install means old rules are being followed

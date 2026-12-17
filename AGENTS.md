@@ -11,15 +11,15 @@ When building a new component, also search `node_modules/@ui-sdk/react/docs/core
 Catalog operations use the `vip-*` skills. The pack's source is the `skills-pack/` folder in this repo (versioned with it; no separate repo). It is installed for Claude Code (`.claude/skills/`) and Codex / Antigravity (`.agents/skills/`) with `npx skills add ./skills-pack -a claude-code -a codex -a antigravity -s "*" -y -p --copy`. The installed copies are git-ignored, so re-run that command after every pull. Do not edit the installed copies: change `skills-pack/`, run `node skills-pack/tools/check.mjs`, then reinstall.
 - `vip-ops-core`: rules for every catalog task. Read first.
 - `vip-ops-setup`: read-only setup check (tools, skills, where keys come from, Shopify and sheet access). Agents never create, edit or print keys; the user sets them.
-- `vip-client-price-update`: re-price existing products from a client sheet's highlighted rows.
+- `vip-client-price-update`: re-price existing products from a client sheet's highlighted rows. Records the source file (`plan.csv.meta.json`), flags repeated EANs, `queue-check` shows Auto-Poll and queued rows, `apply --retry` redoes only mismatches.
 - `vip-sku-status-audit`: live / draft / missing status of SKUs on Shopify and in the master sheet.
-- `vip-new-sku-onboarding`: new SKUs from a client listing file into the master sheet and onto Shopify.
+- `vip-new-sku-onboarding`: new SKUs from a client listing file into the master sheet and onto Shopify. Blocks a new colour of an existing style (it is a variant review, never `Upload`); `Upload` needs the guard file and a live handle check.
 - `vip-shopify-field-patch`: content fixes by SKU (title, description, tags, SEO, barcode, metafields) with undo.
 - `vip-master-sheet-backfill`: fill blank master-sheet cells (URL, status, product ID) from Shopify.
 - `vip-variant-publish-control`: hide or show one colour on the store, or keep products in Draft; marks rows `Not to take`.
-- `vip-images-to-live`: readiness check, queue `Image Upload`, take ready Draft products live.
+- `vip-images-to-live`: readiness check, queue `Image Upload`, take ready Draft products live. Rechecks siblings and holds right before going live, marks only approved SKUs, and can resume a sheet-only failure.
 - `vip-daily-product-update-report`: the daily product update text and a links file. Read only.
-- `vip-session-handover`: handover notes in `docs/handover/`; read them at the start of a session.
+- `vip-session-handover`: handover notes in `docs/handover/`; read them at the start of a session. That folder is git-ignored: a note is only in git if it is added with `git add -f`.
 - `vip-slack-task-intake`: finds Slack tasks that tag the user, drafts a plan and estimate for approval; posts in the thread only after the user says yes.
 
 ## Shopify draft review before publishing

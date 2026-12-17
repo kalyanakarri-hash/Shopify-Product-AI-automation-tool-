@@ -23,6 +23,12 @@
 ## Google API
 Sheets read quota is 60/min: the tool waits and retries, caches the header row, and the UI re-reads at most every 20 s.
 
+## 17 December 2026 rules
+- **Never set `Upload` by hand on an existing SKU in the web app.** The server's live create path (`createOrUpdateShopifyProductGroupDraft`) calls `productCreate` with no lookup of the SKU or handle, a run started for one SKU ignores the row's status, and saving `Upload` starts a run at once. The `vip-*` skills guard this; the web app does not.
+- **Do not add blocking checks to the automation.** Any app-side guard must be log-only and off by default (user decision, 17 Dec).
+- **Removed text is archived, not deleted.** Keep it in an archive file with the reason (user decision, 17 Dec).
+- **A completion claim names the SKUs, the system that confirmed it, and what is still unchecked** (`vip-ops-core`, "Completion claims").
+
 ## Lessons learned
 - AI quality check sees the first colour for later colour rows on multi-colour products, giving false "wrong variant"/title mismatches. Manual override of the sheet status was needed (open tool fix).
 - QA title check accepts normalizer-shortened titles and the row's Colour word.

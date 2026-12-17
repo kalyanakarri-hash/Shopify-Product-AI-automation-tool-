@@ -29,7 +29,7 @@ Edit the sections above the `---` line, from this session and the facts only:
 - **Open**: started but not finished, with the exact next command (for example the `apply` without `--limit`).
 - **Waiting on**: client (images, prices, approvals), user (tool run, key or IP setup) or store admin, each with SKUs.
 - **Next**: the first thing to do next time.
-- **Learned**: new rules or gotchas. Also tell the user they belong in the `vip-ops-skills` pack (`vip-ops-core` Learnings), so every agent gets them.
+- **Learned**: new rules or gotchas. Also tell the user they belong in the skill pack (`skills-pack/`, `vip-ops-core` Learnings), so every agent gets them.
 
 Never put keys, tokens or customer data in the note.
 

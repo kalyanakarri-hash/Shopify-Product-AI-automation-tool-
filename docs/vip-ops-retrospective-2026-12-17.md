@@ -22,7 +22,7 @@ This review covers all 15 earlier Codex chats returned for this project, includi
 
 ## What to change in the skill pack
 
-The [0.5.6 pack](../skills-pack/pack.json) already has 12 skills. Keep the existing read-only plan, explicit approval, pilot, readback, undo, stock ownership and scope rules. Improve their enforcement first. The examples below are proposed tests.
+The pack was at 0.5.6 when this review was written and already had 12 skills (the 0.6.0 release of 17 Dec starts on the proposals below; see [the changelog](../skills-pack/CHANGELOG.md)). Keep the existing read-only plan, explicit approval, pilot, readback, undo, stock ownership and scope rules. Improve their enforcement first. The examples below are proposed tests.
 
 ### First priority · prevent unintended changes
 

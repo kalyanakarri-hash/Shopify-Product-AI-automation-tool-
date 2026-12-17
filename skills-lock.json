@@ -104,73 +104,73 @@
       "sourceType": "github"
     },
     "vip-client-price-update": {
-      "computedHash": "2f535d9d69bcfa198441fe7228830acea7da0cf14118cc4eb345d3e2db4256e1",
+      "computedHash": "ebcec624299109b0699e7827f4c6753d35fa55a61d0ee02b342c85ea9d229d5c",
       "installMode": "copy",
       "source": "./skills-pack",
       "sourceType": "local"
     },
     "vip-daily-product-update-report": {
-      "computedHash": "1b9a11331b0dfa49ffb450146efae2f8ba670657f45658cb395eb7c8bed99dbc",
+      "computedHash": "59ae1a17c65819c7ccb4fccbebf7dd28d65d97dee879684dc7d2d80e9e5bffcd",
       "installMode": "copy",
       "source": "./skills-pack",
       "sourceType": "local"
     },
     "vip-images-to-live": {
-      "computedHash": "4447a1b53962f70c51dcd9cf962b20b61bf69b513a998d7cc8a2a94cc0066c84",
+      "computedHash": "02a94826fbe9e304dc28ea2eae78ea7b899285d5e1def81b5adc5abb77af5bb0",
       "installMode": "copy",
       "source": "./skills-pack",
       "sourceType": "local"
     },
     "vip-master-sheet-backfill": {
-      "computedHash": "dc5df9dc9e56c2e3c5effb1557035d0722507e4bffd7a9832fd948f2f2b68fa7",
+      "computedHash": "c423839b154fce0b34281af677c60c07dd126112387ba74ce123f1dc527b629b",
       "installMode": "copy",
       "source": "./skills-pack",
       "sourceType": "local"
     },
     "vip-new-sku-onboarding": {
-      "computedHash": "07c00a6c7a5857b6365e0b16efc5cdd3feec4906b547ee3b5b834eb25500fcb7",
+      "computedHash": "6075930c8a899b8e8c5f17a7bcc494689e686cc18671d0d5146f3ff2e7ea73f3",
       "installMode": "copy",
       "source": "./skills-pack",
       "sourceType": "local"
     },
     "vip-ops-core": {
-      "computedHash": "63f3cb7532251faa591e3ea38973bbd351bd89ec6f2141ced2a6c68740c6ae56",
+      "computedHash": "5441478394b95a08394af3aeb13b33cba14aee8397968d114a598aea5046e933",
       "installMode": "copy",
       "source": "./skills-pack",
       "sourceType": "local"
     },
     "vip-ops-setup": {
-      "computedHash": "4dc2f2637cd6e6fbca7275e5ed54c9b5b48299635cd0a7584955c6d2fcd3a245",
+      "computedHash": "c76799a864336c62f77c1498d5f6dc76a40774d3ce8d4484d4d23d3fc8c42185",
       "installMode": "copy",
       "source": "./skills-pack",
       "sourceType": "local"
     },
     "vip-session-handover": {
-      "computedHash": "563b43dc3add05352d48e1e687314f9e4fea5a04a7605a55c3ea2077e2adca1b",
+      "computedHash": "0d4b74ab9044c8f6842fadecc245b9b64eba71c67012eb2ba98bdc7ec1c8f187",
       "installMode": "copy",
       "source": "./skills-pack",
       "sourceType": "local"
     },
     "vip-shopify-field-patch": {
-      "computedHash": "b9b0a6a02dd73db300637f685b97ddeae768507bc1c20c4d4dc5ca7d76567820",
+      "computedHash": "48e5ffc27d75de525a80448cff4f75eb715bfe5a029c0bc80e0bd2a947620bff",
       "installMode": "copy",
       "source": "./skills-pack",
       "sourceType": "local"
     },
     "vip-sku-status-audit": {
-      "computedHash": "e269297768295cf17b47ec4dcc288d548f673298c15b8911a2c65a9659dd38c1",
+      "computedHash": "2152a79a91474a0b57064e10bc1cb1da9a9b0456cd3b01a3c180766caf3d7245",
       "installMode": "copy",
       "source": "./skills-pack",
       "sourceType": "local"
     },
     "vip-slack-task-intake": {
-      "computedHash": "e298ecf7b40c015ec297a0100aeb31214386acf5632bbd7a7210ca55ff0fbf62",
+      "computedHash": "8a6bd3eb67642079878d953c7116544b5792aa74ad768062a20060e9c619f70e",
       "installMode": "copy",
       "source": "./skills-pack",
       "sourceType": "local"
     },
     "vip-variant-publish-control": {
-      "computedHash": "7b9687d9e628a50d0bbeb338a0fca71290d003826c26668a27ed889acac0ea42",
+      "computedHash": "b3176866caad695d7075f1a349e18826ccf650244b9d77e1a7995f96fce513a9",
       "installMode": "copy",
       "source": "./skills-pack",
       "sourceType": "local"

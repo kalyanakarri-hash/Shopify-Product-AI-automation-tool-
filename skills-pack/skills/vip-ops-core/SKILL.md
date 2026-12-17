@@ -89,4 +89,4 @@ Whenever you estimate a task, use this method, in minutes (and about hours):
 
 ## Learnings
 
-When a run teaches something new (a client's sheet quirk, a rule the user decides, a tool bug), write it at the end of the report under **Learnings**, and tell the user it should be added to the skill pack. Do not edit installed skill files in place: the pack repo (`vip-ops-skills`) is the source, and edits there reach every agent and machine.
+When a run teaches something new (a client's sheet quirk, a rule the user decides, a tool bug), write it at the end of the report under **Learnings**, and tell the user it should be added to the skill pack. Do not edit installed skill files in place: the `skills-pack/` folder in the automation repo is the source, and edits there reach every agent and machine after the install command is run.

@@ -69,7 +69,7 @@ if (fs.existsSync(note)) {
     '## Open', '', '- <started but not finished; exact next command or step>', '',
     '## Waiting on', '', '- <client / user / store admin: what, for which SKUs>', '',
     '## Next', '', '- <first thing the next session should do>', '',
-    '## Learned', '', '- <rules or gotchas found today; also add them to the vip-ops-skills pack>', '',
+    '## Learned', '', '- <rules or gotchas found today; also add them to the skill pack in skills-pack/>', '',
     '---', '', ...facts, '',
   ].join('\n'));
   console.log(`New note: ${path.relative(ROOT, note)} (fill in the sections above the line).\n`);

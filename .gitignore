@@ -19,3 +19,9 @@ exports/onboarding/
 .opencode
 exports/slack-intake/
 docs/handover/
+
+# vip-* skill work files (the skills write here; nothing in them belongs in git)
+exports/images-to-live/
+exports/sheet-backfill/
+exports/publish-control/
+exports/daily-report/

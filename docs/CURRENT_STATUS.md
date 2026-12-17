@@ -1,6 +1,8 @@
-# Catalog operations status through 15 December 2026
+# Catalog operations status through 17 December 2026
 
-See the [VIP Ops handover](handover/2026-12-15-vip-ops.md) for the next checks and client dependencies.
+See the [VIP Ops handover](handover/2026-12-15-vip-ops.md) for the next checks and client dependencies. For the skill pack (now 0.6.0) see the [17 December handover](handover/2026-12-17-skill-pack-0.6.0.md) and the [merged plan](../plan.merged.md).
+
+Since 15 December: Aristocrat master sync, 480 price updates and a 20-SKU delisting; Savoy Paris feature cards, size collections and store locator; the automation UI redesign. Records are listed in the [docs index](README.md).
 
 ## Verified on 15 December 2026
 
@@ -29,7 +31,7 @@ See the [VIP Ops handover](handover/2026-12-15-vip-ops.md) for the next checks a
 - Caprese: Betty (fix handle and pocket value, then Image Upload), Indiana (paste description, then Image Upload), Alison (no images; report to Caprese). Verify Rachyl/Betty status.
 
 ## Tool follow-ups recorded on 11 December 2026
-- Duplicate guard on `Upload` (look up SKU first).
+- Duplicate guard on `Upload`: **skill side done in 0.6.0** (`vip-new-sku-onboarding` blocks existing SKUs and new colours of existing styles, and `Upload` needs a live handle check). **App side not built, on purpose:** the server's create path has no lookup, so never set `Upload` by hand on an existing SKU in the web app. If ever built, it must be log-only and off by default.
 - Capacity sanity check at upload; blank capacity must not block QA.
 - AI check wrong-colour on multi-colour products; gift-set size wording.
 - Merged-colour title (`buildProductHandleAndGroupKey` in `vipSchemaService.ts`); optional "join existing style".

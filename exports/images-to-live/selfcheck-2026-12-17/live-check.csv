@@ -1,3 +1,0 @@
-SKU,Verdict,Next,Title,Product,Colours,Shopify status,On store,Images,Image size issues,Sheet,Automation Status,Image link,Description,MRP,LP,Notes
-SHOCEDCBSGN,LIVE,,VIP Shock Edge Cabin,gid://shopify/Product/9275041284167,2,ACTIVE,yes,26,0,VIP!110,GO live,yes,yes,9600,7680,
-KLIQSTCBPEB,BLOCKED,"sheet says ""Not to take"" (1) [MISSING_OR_BROKEN_IMAGES] No product image URLs supplied in Master Sheet (minimum 1 required). | 2) [CONTENT_TITLE_MISMATCH] Title mismatch (50% overlap): Sheet=""VIP Klique Peacock Blue"" vs Shopify=""VIP Klique Metallic Grey"".); ask the user before any change",VIP Klique Metallic Grey,gid://shopify/Product/9275153809479,2,DRAFT,no,0,0,VIP!117,Not to take,no,yes,10000,8200,
