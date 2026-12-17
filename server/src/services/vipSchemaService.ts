@@ -470,14 +470,15 @@ export function matchCustomCollectionHandles(params: {
   }
 
   const prefix = getBrandHandlePrefix(params.vendor);
+  const template = getBrandTemplateSuffix(params.vendor);
   const haystack = [params.filterProductType || '', ...params.tags].join(' ').toLowerCase();
 
   for (const col of refs) {
-    if (col.templateSuffix && col.templateSuffix !== getBrandTemplateSuffix(params.vendor)) {
+    if (col.templateSuffix && col.templateSuffix !== template) {
       continue;
     }
     const h = col.handle.toLowerCase();
-    if (!h.startsWith(prefix) && col.templateSuffix !== getBrandTemplateSuffix(params.vendor)) {
+    if (!h.startsWith(prefix) && col.templateSuffix !== template) {
       continue;
     }
     if (
@@ -499,5 +500,12 @@ export function matchCustomCollectionHandles(params: {
     }
   }
 
-  return Array.from(matched).slice(0, 8);
+  // Savoy shares one template across both luggage types. Check explicit and
+  // inferred handles before applying the limit, keeping shared size collections.
+  return Array.from(matched).filter((handle) => {
+    if (template !== 'savoy-paris') return true;
+    if (/^(savoy-)?hard-luggage-/.test(handle)) return params.productType === 'HL';
+    if (/^(savoy-)?soft-luggage-/.test(handle)) return params.productType === 'SL';
+    return true;
+  }).slice(0, 8);
 }
